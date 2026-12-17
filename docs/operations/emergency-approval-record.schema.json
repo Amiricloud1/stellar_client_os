@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EmergencyContractActionAuditRecord",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "recordId",
+    "schemaVersion",
+    "targetNetwork",
+    "networkPassphrase",
+    "contractId",
+    "actionType",
+    "actionPayload",
+    "payloadDigestSha256",
+    "proposedAt",
+    "expiresAt",
+    "proposer",
+    "approver",
+    "executionResult"
+  ],
+  "properties": {
+    "recordId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "targetNetwork": {
+      "enum": [
+        "testnet",
+        "mainnet"
+      ]
+    },
+    "networkPassphrase": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contractId": {
+      "type": "string",
+      "pattern": "^C[A-Z2-7]{55}$"
+    },
+    "actionType": {
+      "enum": [
+        "pause_protocol",
+        "emergency_rollback",
+        "revoke_verifier",
+        "freeze_escrow"
+      ]
+    },
+    "actionPayload": {
+      "type": "object"
+    },
+    "payloadDigestSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "proposedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "proposer": {
+      "type": "string",
+      "pattern": "^G[A-Z2-7]{55}$"
+    },
+    "approver": {
+      "type": "string",
+      "pattern": "^G[A-Z2-7]{55}$"
+    },
+    "executionResult": {
+      "type": "object",
+      "required": [
+        "status",
+        "executedAt"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "EXECUTED",
+            "REJECTED",
+            "EXPIRED",
+            "FAILED"
+          ]
+        },
+        "executedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "transactionHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "ledgerSequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "failureReason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
