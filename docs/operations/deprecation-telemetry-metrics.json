@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "defaultRetentionDays": 90,
+  "minRetentionDays": 7,
+  "maxRetentionDays": 365,
+  "counters": [
+    {
+      "name": "fundable_deprecated_surface_calls_total",
+      "allowedLabels": {
+        "surface": [
+          "sdk",
+          "rest_api",
+          "webhook"
+        ],
+        "sdk_minor_version": {
+          "maxDistinctValues": 12,
+          "overflowBucket": "other"
+        },
+        "operation": {
+          "maxDistinctValues": 50,
+          "overflowBucket": "unmapped_operation"
+        },
+        "deprecation_phase": [
+          "warning",
+          "sunset_imminent",
+          "retired"
+        ]
+      },
+      "forbiddenLabels": [
+        "wallet_address",
+        "ip",
+        "user_agent_raw",
+        "request_id",
+        "tx_hash"
+      ]
+    }
+  ]
+}
