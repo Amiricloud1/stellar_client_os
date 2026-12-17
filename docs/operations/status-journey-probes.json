@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "1.0.0",
+  "states": [
+    "OPERATIONAL",
+    "DEGRADED_PERFORMANCE",
+    "PARTIAL_OUTAGE",
+    "MAJOR_OUTAGE"
+  ],
+  "privacyPolicy": {
+    "prohibitedFields": [
+      "walletAddress",
+      "ipAddress",
+      "email",
+      "sessionCookie",
+      "privateKey"
+    ],
+    "syntheticFixturesOnly": true
+  },
+  "journeys": [
+    {
+      "id": "campaign-discovery-read",
+      "component": "Web frontend (apps/web) & REST API",
+      "intervalSeconds": 60,
+      "timeoutMs": 3000,
+      "degradedThresholdMs": 1200,
+      "degradedState": "DEGRADED_PERFORMANCE",
+      "failureState": "PARTIAL_OUTAGE"
+    },
+    {
+      "id": "soroban-rpc-simulation",
+      "component": "Soroban contracts (contracts/) & RPC",
+      "intervalSeconds": 60,
+      "timeoutMs": 4000,
+      "degradedThresholdMs": 1800,
+      "degradedState": "DEGRADED_PERFORMANCE",
+      "failureState": "MAJOR_OUTAGE"
+    },
+    {
+      "id": "payment-stream-claim-quote",
+      "component": "SDK (packages/sdk) & PaymentStream",
+      "intervalSeconds": 120,
+      "timeoutMs": 4000,
+      "degradedThresholdMs": 1500,
+      "degradedState": "DEGRADED_PERFORMANCE",
+      "failureState": "PARTIAL_OUTAGE"
+    }
+  ]
+}
