@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "@fundable/sdk",
+      "versioningScheme": "SemVer 2.0 (MAJOR.MINOR.PATCH via @changesets/cli)",
+      "supportedWindow": "Current MAJOR + previous MAJOR security/critical fixes for 180 days",
+      "deprecationSignals": [
+        "@deprecated JSDoc tag",
+        "CHANGELOG.md notice",
+        "deprecation telemetry counter"
+      ],
+      "minimumNoticeDays": 90,
+      "owner": "SDK maintainers"
+    },
+    {
+      "surface": "REST & OpenAPI HTTP Surface",
+      "versioningScheme": "URI path major (/api/v1) + additive JSON fields",
+      "supportedWindow": "N and N-1 major API versions for minimum 180 days after N+1 GA",
+      "deprecationSignals": [
+        "Sunset HTTP header (RFC 8594)",
+        "Deprecation HTTP header",
+        "docs/openapi.yaml deprecated: true"
+      ],
+      "minimumNoticeDays": 180,
+      "owner": "Backend/API owners"
+    },
+    {
+      "surface": "Webhook Event Envelopes",
+      "versioningScheme": "Integer eventVersion field in webhook JSON envelope",
+      "supportedWindow": "Dual-emission or version-pinned delivery for 180 days",
+      "deprecationSignals": [
+        "X-Fundable-Webhook-Deprecation header",
+        "docs/webhooks/event-schemas.md notice"
+      ],
+      "minimumNoticeDays": 180,
+      "owner": "Backend/API owners"
+    },
+    {
+      "surface": "Soroban Contract Bindings & Events",
+      "versioningScheme": "Immutable deployed WASM hash + EventSchemaVersion (v1/v2)",
+      "supportedWindow": "All supported EventSchemaVersion values in SUPPORTED_EVENT_SCHEMA_VERSIONS",
+      "deprecationSignals": [
+        "DeploymentRegistry lifecycle state = deprecated",
+        "EventDomainMapper migration notice"
+      ],
+      "minimumNoticeDays": 180,
+      "owner": "Contracts team"
+    }
+  ]
+}
