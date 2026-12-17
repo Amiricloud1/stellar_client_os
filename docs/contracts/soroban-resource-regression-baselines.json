@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0.0",
+  "sorobanProtocolVersion": 21,
+  "stellarCliRange": ">=21.0.0 <22",
+  "networkLimits": {
+    "cpuInstructions": 100000000,
+    "memoryBytes": 40000000,
+    "readLedgerEntries": 40,
+    "writeLedgerEntries": 25
+  },
+  "contracts": {
+    "distributor": {
+      "distribute_equal_1000": {
+        "worstCaseInput": "N=1000 unique recipients",
+        "baselineCpuInstructions": 14200000,
+        "maxCpuInstructions": 25000000,
+        "baselineMemoryBytes": 4800000,
+        "maxMemoryBytes": 10000000,
+        "maxReadEntries": 10,
+        "maxWriteEntries": 10
+      },
+      "distribute_weighted_1000": {
+        "worstCaseInput": "N=1000 weighted recipients",
+        "baselineCpuInstructions": 15800000,
+        "maxCpuInstructions": 28000000,
+        "baselineMemoryBytes": 5200000,
+        "maxMemoryBytes": 12000000,
+        "maxReadEntries": 10,
+        "maxWriteEntries": 10
+      }
+    },
+    "payment-stream": {
+      "create_stream": {
+        "worstCaseInput": "Max stream metadata + delegate active",
+        "baselineCpuInstructions": 320000,
+        "maxCpuInstructions": 1000000,
+        "baselineMemoryBytes": 140000,
+        "maxMemoryBytes": 500000,
+        "maxReadEntries": 6,
+        "maxWriteEntries": 6
+      },
+      "cancel_stream": {
+        "worstCaseInput": "Mid-stream split payout + refund settlement",
+        "baselineCpuInstructions": 280000,
+        "maxCpuInstructions": 800000,
+        "baselineMemoryBytes": 120000,
+        "maxMemoryBytes": 500000,
+        "maxReadEntries": 6,
+        "maxWriteEntries": 6
+      }
+    },
+    "campaign-diversity": {
+      "rescore_campaign_64_species": {
+        "worstCaseInput": "S=64 distinct species buckets",
+        "baselineCpuInstructions": 890000,
+        "maxCpuInstructions": 3000000,
+        "baselineMemoryBytes": 320000,
+        "maxMemoryBytes": 1200000,
+        "maxReadEntries": 12,
+        "maxWriteEntries": 8
+      }
+    },
+    "sponsor-crowdfunding": {
+      "settle_pool": {
+        "worstCaseInput": "Full pool cap + matching settlement lock",
+        "baselineCpuInstructions": 260000,
+        "maxCpuInstructions": 1000000,
+        "baselineMemoryBytes": 110000,
+        "maxMemoryBytes": 500000,
+        "maxReadEntries": 8,
+        "maxWriteEntries": 6
+      }
+    },
+    "upgrade-proxy": {
+      "execute_upgrade": {
+        "worstCaseInput": "Full multisig quorum approval check + TTL bump",
+        "baselineCpuInstructions": 190000,
+        "maxCpuInstructions": 600000,
+        "baselineMemoryBytes": 85000,
+        "maxMemoryBytes": 400000,
+        "maxReadEntries": 5,
+        "maxWriteEntries": 4
+      }
+    }
+  }
+}
