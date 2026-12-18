@@ -1,6 +1,95 @@
 export const CAMPAIGN_WEBHOOK_EVENTS = ["tree_verified", "batch_verified", "campaign_milestone_reached", "campaign_completed"] as const;
 export type CampaignWebhookEvent = (typeof CAMPAIGN_WEBHOOK_EVENTS)[number];
 
+// ---------------------------------------------------------------------------
+// Destination ownership verification (issue #385)
+// ---------------------------------------------------------------------------
+
+/**
+ * How a subscriber proves control of their webhook endpoint.
+ *
+ * - `http_challenge`: the platform POSTs a signed challenge token to the
+ *   destination URL and expects the subscriber to echo it back in the response
+ *   body. This works for any HTTPS endpoint the subscriber controls.
+ * - `dns_txt`: the platform generates a TXT-record token that the subscriber
+ *   must publish under `_webhook-verify.<host>`. Useful when the endpoint is
+ *   fronted by a CDN and cannot respond to arbitrary requests.
+ */
+export type OwnershipVerificationMethod = "http_challenge" | "dns_txt";
+
+/**
+ * Lifecycle status of an ownership verification attempt.
+ *
+ * - `pending`: challenge issued; awaiting subscriber response.
+ * - `verified`: subscriber responded correctly within the challenge window.
+ * - `failed`: subscriber response was incorrect or the method-specific check
+ *   failed (e.g. DNS TXT record not found or mismatched).
+ * - `expired`: the challenge window elapsed without a valid response.
+ */
+export type OwnershipVerificationStatus = "pending" | "verified" | "failed" | "expired";
+
+/**
+ * A single ownership challenge issued to a subscriber.
+ *
+ * Persistence contract:
+ * - Challenges are written atomically together with the subscription record
+ *   they belong to.
+ * - `expiresAt` bounds the verification window; the verifier MUST reject
+ *   responses after this time and transition the status to `expired`.
+ * - The `token` is a cryptographically random value; it MUST NOT be reused
+ *   across challenges. Replaying a captured token after expiry MUST fail.
+ * - `attemptCount` is incremented on each new challenge issuance so callers
+ *   can cap the number of challenge attempts (see `MAX_VERIFICATION_ATTEMPTS`).
+ */
+export interface OwnershipChallenge {
+  /** Opaque challenge ID; stable across reissuances for the same subscription. */
+  id: string;
+  subscriptionId: string;
+  /** Cryptographically random token that the subscriber must echo or publish. */
+  token: string;
+  method: OwnershipVerificationMethod;
+  status: OwnershipVerificationStatus;
+  /** ISO string; when the challenge was issued. */
+  issuedAt: string;
+  /** ISO string; deadline for a valid subscriber response. */
+  expiresAt: string;
+  /** ISO string; when the status was last updated, or null if still pending. */
+  resolvedAt: string | null;
+  /**
+   * How many challenges have been issued for this subscription's current URL.
+   * Resets to 1 whenever the endpoint URL changes.
+   */
+  attemptCount: number;
+}
+
+/**
+ * Ownership verification state embedded in a subscription record.
+ *
+ * Delivery is blocked when `verificationStatus` is not `"verified"`. A
+ * subscription transitions back to `"pending"` (and deliveries are suspended)
+ * whenever the destination URL changes, until the new endpoint is re-verified.
+ *
+ * Revalidation: the platform periodically re-issues challenges to verified
+ * destinations so that ownership changes (DNS reassignment, CDN reconfiguration)
+ * are detected and delivery is suspended until re-verification succeeds.
+ */
+export interface OwnershipVerificationState {
+  /** Current lifecycle status of the most recent challenge. */
+  verificationStatus: OwnershipVerificationStatus;
+  /** Most recent challenge record, or null if no challenge has been issued yet. */
+  currentChallenge: OwnershipChallenge | null;
+  /**
+   * ISO string of the last successful verification, or null for new
+   * subscriptions that have not yet completed verification.
+   */
+  lastVerifiedAt: string | null;
+  /**
+   * ISO string when the next periodic revalidation challenge should be issued.
+   * Null until the first successful verification completes.
+   */
+  nextRevalidationAt: string | null;
+}
+
 /**
  * A durable webhook subscription record.
  *
@@ -23,6 +112,9 @@ export type CampaignWebhookEvent = (typeof CAMPAIGN_WEBHOOK_EVENTS)[number];
  * - Backfilled records should be written back lazily (on next mutation) or via a
  *   one-time migration; either way the backfill MUST be idempotent.
  */
+/** Signature scheme version embedded in every delivery. Currently only "v1". */
+export type WebhookSignatureVersion = "v1";
+
 export interface WebhookSubscription {
   id: string;
   accountId: string; // Owning account; used to enforce cross-account isolation
@@ -33,6 +125,23 @@ export interface WebhookSubscription {
   updatedAt: string; // ISO string; bumped on every successful mutation
   version: number; // Optimistic-concurrency token; starts at 1
   idempotencyKey: string | null; // Client-supplied key for idempotent creation
+
+  // ---------------------------------------------------------------------------
+  // Destination ownership verification (issue #385)
+  // ---------------------------------------------------------------------------
+  /**
+   * Current verification status of this subscription's destination URL.
+   *
+   * Delivery invariant: the WebhookService MUST NOT dispatch events to a
+   * subscription whose `ownershipVerification.verificationStatus` is not
+   * `"verified"`. Subscriptions start in `"pending"` state at registration
+   * and after a material URL change.
+   *
+   * Optional for backward compatibility with records created before this
+   * field was introduced. Absent records are treated as `"pending"` on read
+   * and backfilled lazily on the next mutation.
+   */
+  ownershipVerification?: OwnershipVerificationState;
 }
 
 /**
