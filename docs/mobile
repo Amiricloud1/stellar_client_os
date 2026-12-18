@@ -1,0 +1,42 @@
+# Mobile
+
+## Transaction action queue
+
+Pending transaction actions (for example, a submitted transfer or swap awaiting confirmation) may be preserved across app suspension or process termination so the user does not lose track of in-flight intent.
+
+### What is persisted
+
+- Only **non-secret intent state** is stored: action type, target account/wallet identifier, amount, asset, network/chain context, the quote or fee snapshot the user originally saw, a creation timestamp, and an expiry timestamp.
+- Secrets are never persisted: no private keys, seed phrases, signing material, session tokens, or authorization credentials. Any signing or authorization step is re-performed from scratch after resume.
+- Persisted entries are scoped to the current app install and cleared once the action is confirmed, cancelled, expired, or superseded.
+
+### Explicit user-controlled replay
+
+Queued actions are **never replayed automatically**. On resume, the app surfaces the pending action and requires a **fresh, explicit user confirmation** before resubmitting. Stale financial intent is not silently re-sent.
+
+Before confirmation, the app re-validates the action and shows the user:
+
+- **Expiry**: when the queued action stops being valid, and whether it has already expired.
+- **Network context**: the network/chain the action targets and whether it still matches the current wallet and network selection.
+- **Changed quote**: if the quote, fee, or exchange rate differs from the snapshot the user originally approved, the new values are shown and the user must confirm again.
+- **Wallet switch**: if the active wallet/account changed since the action was queued, the action is not resubmitted against the new wallet; the user must explicitly re-confirm or discard it.
+
+### Duplicate replay prevention
+
+Each queued action carries a stable identifier. Resubmission is idempotent per identifier: once an action has been confirmed and submitted, or cancelled, it is marked terminal and cannot be replayed again, even across repeated resumes or process restarts. Concurrent or repeated confirmation attempts for the same identifier are deduplicated.
+
+### Lifecycle and failure handling
+
+- **Process termination at any phase** (queued, awaiting confirmation, submitting, submitted) leaves the persisted intent in a consistent state; on next launch the action is re-surfaced for explicit confirmation rather than resumed mid-flight.
+- **Expired actions** are shown as expired and cannot be resubmitted; the user may dismiss them.
+- **Failed submissions** remain visible with the failure reason and require explicit user action to retry or discard.
+
+### Testing expectations
+
+Automated coverage should be deterministic and include:
+
+- Process termination at each transaction phase (queued, awaiting confirmation, submitting, submitted).
+- Changed quote between queueing and resume.
+- Wallet switch between queueing and resume.
+- Duplicate replay prevention (repeated confirmation, repeated resume, restart).
+- Critical success, failure, and boundary cases (expiry boundary, empty queue, terminal-state actions).
