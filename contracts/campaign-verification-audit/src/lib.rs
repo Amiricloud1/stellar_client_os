@@ -45,6 +45,27 @@ pub enum AuditError {
     InvalidCommentId = 19,
     /// The reviewer comment was not found.
     CommentNotFound = 20,
+    // --- Issuer accreditation errors (issue #352) ---
+    /// The issuer address has not been registered.
+    IssuerNotFound = 21,
+    /// An issuer with this address is already registered.
+    IssuerAlreadyRegistered = 22,
+    /// The requested operation is not valid for the issuer's current status.
+    IssuerWrongStatus = 23,
+    /// The issuer's accreditation has passed its expiry timestamp.
+    IssuerAccreditationExpired = 24,
+    /// The issuer has been suspended; new claims are blocked.
+    IssuerSuspended = 25,
+    /// The issuer has been permanently revoked.
+    IssuerRevoked = 26,
+    /// The issuer has not yet been accredited.
+    IssuerNotAccredited = 27,
+    /// The accreditation validity period must be at least 1 day (86400 seconds).
+    InvalidValidityPeriod = 28,
+    /// The review interval must be at least 1 day (86400 seconds).
+    InvalidReviewInterval = 29,
+    /// The issuer's credential scope list is empty.
+    EmptyCredentialScopes = 30,
 }
 
 /// The immutable activity type logged in the verification audit trail.
@@ -73,6 +94,66 @@ pub enum VerificationStatus {
     UnderReview = 1,
     Approved = 2,
     Rejected = 3,
+}
+
+// ---------------------------------------------------------------------------
+// Issuer accreditation types (issue #352)
+// ---------------------------------------------------------------------------
+
+/// Credential scopes an issuer may be authorised to certify.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum IssuerCredentialScope {
+    CarbonOffset = 1,
+    Biodiversity = 2,
+    Reforestation = 3,
+    SoilCarbon = 4,
+    BlueCarbon = 5,
+}
+
+/// Lifecycle status of an accredited issuer.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum IssuerStatus {
+    /// Registered but not yet formally accredited.
+    Pending = 0,
+    /// Accreditation granted and within its validity window.
+    Accredited = 1,
+    /// Temporarily blocked; no new claims accepted. Reversible.
+    Suspended = 2,
+    /// Permanently revoked. Cannot be reinstated through the normal lifecycle.
+    Revoked = 3,
+}
+
+/// Auditable on-chain profile for an environmental-claim issuer.
+///
+/// Once registered, only the admin may mutate this record. Historical claims
+/// retain their `issuer` attribution regardless of subsequent status changes.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct IssuerProfile {
+    /// Wallet address that uniquely identifies this issuer on-chain.
+    pub issuer: Address,
+    /// Human-readable display name (non-empty).
+    pub name: String,
+    /// Standards or methodologies this issuer is authorised to certify.
+    pub credential_scopes: Vec<IssuerCredentialScope>,
+    /// Current lifecycle status.
+    pub status: IssuerStatus,
+    /// Ledger Unix timestamp when the issuer was first registered.
+    pub registered_at: u64,
+    /// Ledger Unix timestamp when accreditation was granted (0 = not yet granted).
+    pub accredited_at: u64,
+    /// Ledger Unix timestamp after which new claims are blocked (0 = no expiry set).
+    pub accreditation_expires_at: u64,
+    /// Ledger Unix timestamp when the next periodic review is due (0 = not set).
+    pub review_due_at: u64,
+    /// How often (in seconds) a periodic review is required. Default: 365 days.
+    pub review_interval_secs: u64,
+    /// Ledger Unix timestamp of the last status-changing admin operation.
+    pub updated_at: u64,
 }
 
 /// A single immutable audit entry recorded on-chain.
@@ -158,6 +239,8 @@ pub enum DataKey {
     ReviewerCommentCount(u64, u32, u32),
     /// Reviewer assigned to a campaign.
     AssignedReviewer(u64, Address),
+    /// Issuer profile keyed by the issuer's wallet address (issue #352).
+    IssuerProfile(Address),
 }
 
 /// Maximum number of trees a single batch verification may contain.
@@ -165,6 +248,9 @@ pub const MAX_BATCH_SIZE: u32 = 100;
 
 /// Maximum number of photo hashes accepted per verification submission.
 pub const MAX_PHOTO_HASHES: u32 = 50;
+
+/// Default periodic review interval for accredited issuers: 365 days in seconds.
+pub const DEFAULT_REVIEW_INTERVAL_SECS: u64 = 365 * 24 * 60 * 60;
 
 #[contract]
 pub struct CampaignVerificationAuditContract;
@@ -821,6 +907,272 @@ impl CampaignVerificationAuditContract {
             (gps, timestamp),
         );
     }
+
+    // -----------------------------------------------------------------------
+    // Issuer accreditation — issue #352
+    // -----------------------------------------------------------------------
+
+    /// Register a new issuer profile in `Pending` state.
+    ///
+    /// Only the admin may register issuers. The issuer address must not already
+    /// be registered. `review_interval_secs` defaults to
+    /// [`DEFAULT_REVIEW_INTERVAL_SECS`] when supplied as `0`.
+    pub fn register_issuer(
+        env: Env,
+        admin: Address,
+        issuer: Address,
+        name: String,
+        credential_scopes: Vec<IssuerCredentialScope>,
+        review_interval_secs: u64,
+    ) -> Result<(), AuditError> {
+        admin.require_auth();
+        let stored_admin = Self::get_admin(&env)?;
+        if stored_admin != admin {
+            return Err(AuditError::Unauthorized);
+        }
+        if name.len() == 0 {
+            return Err(AuditError::EmptyDetails);
+        }
+        if credential_scopes.len() == 0 {
+            return Err(AuditError::EmptyCredentialScopes);
+        }
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::IssuerProfile(issuer.clone()))
+        {
+            return Err(AuditError::IssuerAlreadyRegistered);
+        }
+        let interval = if review_interval_secs == 0 {
+            DEFAULT_REVIEW_INTERVAL_SECS
+        } else if review_interval_secs < 86_400 {
+            return Err(AuditError::InvalidReviewInterval);
+        } else {
+            review_interval_secs
+        };
+        let now = env.ledger().timestamp();
+        let profile = IssuerProfile {
+            issuer: issuer.clone(),
+            name,
+            credential_scopes,
+            status: IssuerStatus::Pending,
+            registered_at: now,
+            accredited_at: 0,
+            accreditation_expires_at: 0,
+            review_due_at: 0,
+            review_interval_secs: interval,
+            updated_at: now,
+        };
+        env.storage()
+            .persistent()
+            .set(&DataKey::IssuerProfile(issuer.clone()), &profile);
+        env.events()
+            .publish((symbol_short!("isreg"), issuer), now);
+        Ok(())
+    }
+
+    /// Grant or renew accreditation for a `Pending` or already-`Accredited` issuer.
+    ///
+    /// Sets `accredited_at`, `accreditation_expires_at`, and `review_due_at`.
+    /// `validity_secs` must be at least 86 400 (one day).
+    pub fn accredit_issuer(
+        env: Env,
+        admin: Address,
+        issuer: Address,
+        validity_secs: u64,
+    ) -> Result<(), AuditError> {
+        admin.require_auth();
+        let stored_admin = Self::get_admin(&env)?;
+        if stored_admin != admin {
+            return Err(AuditError::Unauthorized);
+        }
+        if validity_secs < 86_400 {
+            return Err(AuditError::InvalidValidityPeriod);
+        }
+        let mut profile = Self::load_issuer(&env, &issuer)?;
+        if profile.status != IssuerStatus::Pending && profile.status != IssuerStatus::Accredited {
+            return Err(AuditError::IssuerWrongStatus);
+        }
+        let now = env.ledger().timestamp();
+        profile.status = IssuerStatus::Accredited;
+        profile.accredited_at = now;
+        profile.accreditation_expires_at = now + validity_secs;
+        profile.review_due_at = now + profile.review_interval_secs;
+        profile.updated_at = now;
+        env.storage()
+            .persistent()
+            .set(&DataKey::IssuerProfile(issuer.clone()), &profile);
+        env.events()
+            .publish((symbol_short!("isaccred"), issuer), (now, validity_secs));
+        Ok(())
+    }
+
+    /// Record a completed periodic review and advance `review_due_at`.
+    ///
+    /// Pass `0` for `review_interval_secs` to reuse the issuer's stored interval.
+    /// The issuer must be in `Accredited` status.
+    pub fn schedule_issuer_review(
+        env: Env,
+        admin: Address,
+        issuer: Address,
+        review_interval_secs: u64,
+    ) -> Result<(), AuditError> {
+        admin.require_auth();
+        let stored_admin = Self::get_admin(&env)?;
+        if stored_admin != admin {
+            return Err(AuditError::Unauthorized);
+        }
+        let mut profile = Self::load_issuer(&env, &issuer)?;
+        if profile.status != IssuerStatus::Accredited {
+            return Err(AuditError::IssuerWrongStatus);
+        }
+        let interval = if review_interval_secs == 0 {
+            profile.review_interval_secs
+        } else if review_interval_secs < 86_400 {
+            return Err(AuditError::InvalidReviewInterval);
+        } else {
+            review_interval_secs
+        };
+        let now = env.ledger().timestamp();
+        profile.review_due_at = now + interval;
+        profile.review_interval_secs = interval;
+        profile.updated_at = now;
+        env.storage()
+            .persistent()
+            .set(&DataKey::IssuerProfile(issuer.clone()), &profile);
+        env.events()
+            .publish((symbol_short!("isreview"), issuer), (now, interval));
+        Ok(())
+    }
+
+    /// Suspend an `Accredited` issuer. New claims are blocked immediately.
+    /// The suspension is reversible via [`Self::reinstate_issuer`].
+    pub fn suspend_issuer(
+        env: Env,
+        admin: Address,
+        issuer: Address,
+    ) -> Result<(), AuditError> {
+        admin.require_auth();
+        let stored_admin = Self::get_admin(&env)?;
+        if stored_admin != admin {
+            return Err(AuditError::Unauthorized);
+        }
+        let mut profile = Self::load_issuer(&env, &issuer)?;
+        if profile.status != IssuerStatus::Accredited {
+            return Err(AuditError::IssuerWrongStatus);
+        }
+        let now = env.ledger().timestamp();
+        profile.status = IssuerStatus::Suspended;
+        profile.updated_at = now;
+        env.storage()
+            .persistent()
+            .set(&DataKey::IssuerProfile(issuer.clone()), &profile);
+        env.events()
+            .publish((symbol_short!("issusp"), issuer), now);
+        Ok(())
+    }
+
+    /// Reinstate a `Suspended` issuer. Expiry and review dates are preserved.
+    pub fn reinstate_issuer(
+        env: Env,
+        admin: Address,
+        issuer: Address,
+    ) -> Result<(), AuditError> {
+        admin.require_auth();
+        let stored_admin = Self::get_admin(&env)?;
+        if stored_admin != admin {
+            return Err(AuditError::Unauthorized);
+        }
+        let mut profile = Self::load_issuer(&env, &issuer)?;
+        if profile.status != IssuerStatus::Suspended {
+            return Err(AuditError::IssuerWrongStatus);
+        }
+        let now = env.ledger().timestamp();
+        profile.status = IssuerStatus::Accredited;
+        profile.updated_at = now;
+        env.storage()
+            .persistent()
+            .set(&DataKey::IssuerProfile(issuer.clone()), &profile);
+        env.events()
+            .publish((symbol_short!("isreinst"), issuer), now);
+        Ok(())
+    }
+
+    /// Permanently revoke an issuer from any non-revoked status.
+    /// Historical claims retain their issuer attribution; only new claims are blocked.
+    pub fn revoke_issuer(
+        env: Env,
+        admin: Address,
+        issuer: Address,
+    ) -> Result<(), AuditError> {
+        admin.require_auth();
+        let stored_admin = Self::get_admin(&env)?;
+        if stored_admin != admin {
+            return Err(AuditError::Unauthorized);
+        }
+        let mut profile = Self::load_issuer(&env, &issuer)?;
+        if profile.status == IssuerStatus::Revoked {
+            return Err(AuditError::IssuerWrongStatus);
+        }
+        let now = env.ledger().timestamp();
+        profile.status = IssuerStatus::Revoked;
+        profile.updated_at = now;
+        env.storage()
+            .persistent()
+            .set(&DataKey::IssuerProfile(issuer.clone()), &profile);
+        env.events()
+            .publish((symbol_short!("isrevoke"), issuer), now);
+        Ok(())
+    }
+
+    /// Assert that the issuer is eligible to sign a new verified claim right now.
+    ///
+    /// Returns `Ok(())` when the issuer is accredited, not suspended, not revoked,
+    /// and their accreditation has not expired. Returns the appropriate error otherwise.
+    /// Historical claims are unaffected — only call this gate before persisting a
+    /// new claim.
+    pub fn assert_issuer_claim_eligible(
+        env: Env,
+        issuer: Address,
+    ) -> Result<(), AuditError> {
+        let profile = Self::load_issuer(&env, &issuer)?;
+        match profile.status {
+            IssuerStatus::Pending => return Err(AuditError::IssuerNotAccredited),
+            IssuerStatus::Suspended => return Err(AuditError::IssuerSuspended),
+            IssuerStatus::Revoked => return Err(AuditError::IssuerRevoked),
+            IssuerStatus::Accredited => {}
+        }
+        // Check expiry (0 means no expiry was set — treat as indefinite).
+        if profile.accreditation_expires_at != 0 {
+            let now = env.ledger().timestamp();
+            if now >= profile.accreditation_expires_at {
+                return Err(AuditError::IssuerAccreditationExpired);
+            }
+        }
+        Ok(())
+    }
+
+    /// Retrieve the full issuer profile, if registered.
+    pub fn get_issuer_profile(env: Env, issuer: Address) -> Option<IssuerProfile> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::IssuerProfile(issuer))
+    }
+
+    // -----------------------------------------------------------------------
+    // Private issuer helper
+    // -----------------------------------------------------------------------
+
+    fn load_issuer(env: &Env, issuer: &Address) -> Result<IssuerProfile, AuditError> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::IssuerProfile(issuer.clone()))
+            .ok_or(AuditError::IssuerNotFound)
+    }
+
+    // -----------------------------------------------------------------------
+    // Internal audit helpers
+    // -----------------------------------------------------------------------
 
     /// Internal append-only helper ensuring strictly immutable activity logging.
     fn record_activity(

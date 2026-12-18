@@ -277,6 +277,9 @@ export async function appendVerificationEvent(
     evidenceUrl: input.evidenceUrl,
     evidenceVersion: input.evidenceVersion,
     commentId: input.commentId,
+    // issuerId is included in the canonical so accreditation is immutably
+    // attributable within the hash chain (issue #352).
+    issuerId: input.issuerId,
     previousHash,
   });
   const entryHash = sha256(canonical);
@@ -291,6 +294,7 @@ export async function appendVerificationEvent(
     ...(input.evidenceUrl ? { evidenceUrl: input.evidenceUrl } : {}),
     ...(input.evidenceVersion !== undefined ? { evidenceVersion: input.evidenceVersion } : {}),
     ...(input.commentId ? { commentId: input.commentId } : {}),
+    ...(input.issuerId ? { issuerId: input.issuerId } : {}),
     previousHash,
     entryHash,
     blockchainTxHash: input.blockchainTxHash ?? `pending:${entryHash}`,
@@ -326,6 +330,7 @@ export function verifyVerificationAuditTrail(entries: readonly VerificationAudit
       evidenceUrl: entry.evidenceUrl,
       evidenceVersion: entry.evidenceVersion,
       commentId: entry.commentId,
+      issuerId: entry.issuerId,
       previousHash,
     });
     if (entry.previousHash !== previousHash || sha256(canonical) !== entry.entryHash) return false;
