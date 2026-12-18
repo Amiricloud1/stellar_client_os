@@ -31,7 +31,11 @@ describe("ExifPreviewModalContainer", () => {
 
     fireEvent.click(confirmBtn);
 
-    expect(onFileConfirmed).toHaveBeenCalledWith(file);
+    expect(onFileConfirmed).toHaveBeenCalledWith({
+      file,
+      redactLocation: true,
+      retainedOriginal: false,
+    });
   });
 
   it("closes the modal and does not call onFileConfirmed when cancelled", async () => {
@@ -47,5 +51,28 @@ describe("ExifPreviewModalContainer", () => {
 
     expect(onFileConfirmed).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("passes through explicit redaction/retain choices and does not retain by default", async () => {
+    const onFileConfirmed = vi.fn();
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(<ExifPreviewModalContainer onFileConfirmed={onFileConfirmed} />);
+
+    const file = new File(["dummy content"], "proof.jpg", { type: "image/jpeg" });
+    const input = screen.getByLabelText(/upload proof file/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    const confirmBtn = await screen.findByRole("button", { name: /confirm & submit/i });
+    await waitFor(() => expect(confirmBtn.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(confirmBtn);
+
+    expect(onFileConfirmed).toHaveBeenCalledWith({
+      file,
+      redactLocation: true,
+      retainedOriginal: false,
+    });
+    // No local original stored unless user opted in.
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });

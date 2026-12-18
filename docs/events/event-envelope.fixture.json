@@ -1,0 +1,16 @@
+{
+  "eventId": "evt-123",
+  "eventType": "campaign.milestone_reached",
+  "occurredAt": "2026-01-01T00:00:00.000Z",
+  "tenantId": "tenant-alpha",
+  "network": "testnet",
+  "schemaVersion": "v1.0",
+  "trace": {
+    "traceId": "trace-abc",
+    "spanId": "span-def"
+  },
+  "payload": {
+    "campaignId": "campaign-1",
+    "milestone": "M1"
+  }
+}

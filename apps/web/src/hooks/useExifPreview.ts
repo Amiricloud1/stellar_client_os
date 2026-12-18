@@ -21,7 +21,8 @@ export function useExifPreview() {
     setError(null);
 
     try {
-      const result = await extractExif(file, { redactGps: true });
+      // Extract full metadata for review; UI controls redaction choice.
+      const result = await extractExif(file, { redactGps: false });
 
       // Discard stale results if a newer file was selected while parsing
       if (currentFileRef.current !== file) return;
