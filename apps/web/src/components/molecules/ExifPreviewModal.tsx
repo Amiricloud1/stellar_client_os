@@ -1,10 +1,7 @@
 /**
- * ExifPreviewModal - Shows client-side extracted GPS, timestamp, and device
- * metadata for a proof file before the user confirms submission.
- *
- * GPS coordinates are always stripped before upload (privacy default).
- * If GPS data was found in the file the modal surfaces a notice so the
- * submitter is aware that location data was removed.
+ * ExifPreviewModal - Shows extracted metadata and asks the user to choose
+ * whether location metadata is redacted before submission. The local original
+ * is retained only when the user explicitly opts in.
  */
 import { MapPin, Clock, Smartphone, AlertCircle, ShieldCheck } from 'lucide-react';
 import {
@@ -20,14 +17,26 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ExifPreviewStatus } from '@/hooks/useExifPreview';
 import type { ExifSummary } from '@/lib/exif';
 
+export interface EvidenceMetadataChoice {
+  redactLocation: boolean;
+  retainOriginalLocally: boolean;
+}
+
 interface ExifPreviewModalProps {
   open: boolean;
   status: ExifPreviewStatus;
   data: ExifSummary | null;
   error: string | null;
+  choice: EvidenceMetadataChoice;
+  onChoiceChange: (choice: EvidenceMetadataChoice) => void;
   onConfirm: () => void;
   onCancel: () => void;
   onOpenChange?: (open: boolean) => void;
+}
+
+function formatGps(gps: ExifSummary['gps']): string {
+  if (!gps) return 'Not available';
+  return `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)}`;
 }
 
 export function ExifPreviewModal({
@@ -35,6 +44,8 @@ export function ExifPreviewModal({
   status,
   data,
   error,
+  choice,
+  onChoiceChange,
   onConfirm,
   onCancel,
   onOpenChange,
@@ -45,8 +56,8 @@ export function ExifPreviewModal({
         <DialogHeader>
           <DialogTitle>Review file metadata</DialogTitle>
           <DialogDescription>
-            Confirm the details extracted from your proof file before submitting.
-            GPS location data is always removed before upload to protect your privacy.
+            Review extracted metadata before submission. Choose whether to redact location.
+            The unmodified local original is kept only if you explicitly choose to retain it.
           </DialogDescription>
         </DialogHeader>
 
@@ -69,12 +80,11 @@ export function ExifPreviewModal({
 
         {status === 'success' && data && (
           <div className="space-y-3">
-            {/* GPS privacy notice */}
-            {data.gpsRedacted && (
+            {data.gps && choice.redactLocation && (
               <div className="flex items-center gap-2 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
                 <ShieldCheck className="h-4 w-4 text-blue-400 shrink-0" />
                 <p className="text-sm text-blue-300">
-                  GPS location was found in this file and has been removed to protect your privacy.
+                  GPS location was found. It will be removed before upload unless you choose to include it.
                 </p>
               </div>
             )}
@@ -82,7 +92,7 @@ export function ExifPreviewModal({
             <MetadataRow
               icon={<MapPin className="h-4 w-4 text-zinc-400" />}
               label="GPS location"
-              value="Removed for privacy"
+              value={choice.redactLocation ? (data.gps ? 'Will be removed before upload' : 'Not available') : formatGps(data.gps)}
             />
             <MetadataRow
               icon={<Clock className="h-4 w-4 text-zinc-400" />}
@@ -98,6 +108,29 @@ export function ExifPreviewModal({
                   : 'Not available'
               }
             />
+
+            <fieldset className="space-y-2 rounded-lg border border-zinc-700 p-3">
+              <legend className="px-1 text-xs font-medium text-zinc-300">Privacy choices</legend>
+              <label className="flex items-center gap-2 text-sm text-zinc-200">
+                <input
+                  type="checkbox"
+                  checked={choice.redactLocation}
+                  onChange={(e) => onChoiceChange({ ...choice, redactLocation: e.target.checked })}
+                />
+                Remove location metadata before upload
+              </label>
+              <label className="flex items-center gap-2 text-sm text-zinc-200">
+                <input
+                  type="checkbox"
+                  checked={choice.retainOriginalLocally}
+                  onChange={(e) => onChoiceChange({ ...choice, retainOriginalLocally: e.target.checked })}
+                />
+                Keep an unmodified local original on this device
+              </label>
+              {!choice.retainOriginalLocally && (
+                <p className="text-xs text-zinc-400">Local original will not be retained after submission.</p>
+              )}
+            </fieldset>
           </div>
         )}
 
