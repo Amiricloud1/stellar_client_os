@@ -4,6 +4,10 @@ import path from 'path';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import type { WebhookSubscription, WebhookDeliveryAttempt, WebhookPayload } from '../types/webhook';
 import {
+  WebhookOwnershipVerifier,
+  type WebhookOwnershipVerifierOptions,
+} from './webhook-ownership-verifier';
+import {
   getActiveTrace,
   createChildContext,
   extractTraceContext,
@@ -290,6 +294,12 @@ export interface WebhookServiceOptions {
   breakerCooldownMs?: number;
   /** Injectable clock for deterministic breaker tests. Defaults to `Date.now`. */
   now?: () => number;
+  /**
+   * Options forwarded to the {@link WebhookOwnershipVerifier} that guards
+   * delivery to unverified destinations.  When omitted, the verifier uses its
+   * own defaults (10-minute challenge TTL, 30-day revalidation interval).
+   */
+  ownershipVerifier?: WebhookOwnershipVerifierOptions;
 }
 
 interface DedupeState {
@@ -352,6 +362,8 @@ export class WebhookService {
   private readonly deliveredEventKeys = new Set<string>();
   private deduplicationLoaded = false;
   private deduplicationLock: Promise<void> = Promise.resolve();
+  /** Ownership verifier — guards delivery and re-verification. */
+  readonly ownershipVerifier: WebhookOwnershipVerifier;
 
   constructor(options: WebhookServiceOptions = {}) {
     this.maxRetries = Math.max(1, options.maxRetries ?? DEFAULT_WEBHOOK_MAX_RETRIES);
@@ -369,6 +381,12 @@ export class WebhookService {
     this.subscriptionsPath = options.subscriptionsPath ?? path.join(process.cwd(), 'data', 'webhook_subscriptions.json');
     this.deadLetterPath = options.deadLetterPath ?? path.join(process.cwd(), 'data', 'webhook_dead_letter.json');
     this.deduplicationPath = options.deduplicationPath ?? path.join(process.cwd(), 'data', 'webhook_delivered_events.json');
+    this.ownershipVerifier = new WebhookOwnershipVerifier({
+      ...(options.ownershipVerifier ?? {}),
+      // Share the same injectable clock so tests that freeze time for the
+      // breaker also see the same time in ownership challenge windows.
+      clock: options.ownershipVerifier?.clock ?? { now: this.now },
+    });
   }
 
   /** Replay window (ms) that subscribers should enforce. */
@@ -514,6 +532,10 @@ export class WebhookService {
   /**
    * Register a new subscription owned by `accountId`.
    *
+   * After the subscription record is persisted an ownership challenge is issued
+   * immediately.  Deliveries to this destination are blocked until the
+   * subscriber completes the challenge (via the verification API endpoints).
+   *
    * The returned object is the only place the signing secret is disclosed.
    * Subsequent reads return {@link WebhookSubscriptionPublic} without it.
    */
@@ -539,18 +561,25 @@ export class WebhookService {
     }
 
     const subscriptions = await this.getSubscriptions();
-    const newSubscription: WebhookSubscription = {
+    const bare: WebhookSubscription = {
       id: 'sub_' + randomUUID().replace(/-/g, '').slice(0, 16),
       accountId,
       url,
       events,
       secret: secret || generateSecret(),
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      version: 1,
+      idempotencyKey: null,
     };
 
-    subscriptions.push(newSubscription);
+    // Issue the initial ownership challenge so the subscriber starts in
+    // `pending` state. Delivery is blocked until they verify.
+    const withChallenge = this.ownershipVerifier.issueChallenge(bare, 'http_challenge');
+
+    subscriptions.push(withChallenge);
     await this.writeJsonAtomic(this.subscriptionsPath, subscriptions);
-    return { ...toPublicSubscription(newSubscription), secret: newSubscription.secret };
+    return { ...toPublicSubscription(withChallenge), secret: withChallenge.secret };
   }
 
   /**
@@ -573,8 +602,106 @@ export class WebhookService {
     return toPublicSubscription(sub);
   }
 
+  // ============================================
+  // Ownership Verification Methods (issue #385)
+  // ============================================
+
   /**
-   * Delete a subscription owned by `accountId`.
+   * Persist an updated ownership verification state for a subscription.
+   *
+   * Called by the verification API routes after the verifier has mutated the
+   * subscription record (e.g. `verifyHttpChallenge`, `reactivateSubscription`).
+   * The write is atomic; the caller supplies the already-mutated subscription.
+   *
+   * Throws {@link WebhookSubscriptionNotFoundError} if the subscription no
+   * longer exists or is not owned by `accountId`.
+   */
+  async updateOwnershipVerification(
+    accountId: string,
+    updatedSub: WebhookSubscription,
+  ): Promise<WebhookSubscriptionPublic> {
+    const subscriptions = await this.readAllSubscriptions();
+    const index = subscriptions.findIndex(
+      (s) => s.id === updatedSub.id && s.accountId === accountId,
+    );
+    if (index === -1) {
+      throw new WebhookSubscriptionNotFoundError(updatedSub.id);
+    }
+    subscriptions[index] = updatedSub;
+    await this.writeJsonAtomic(this.subscriptionsPath, subscriptions);
+    return toPublicSubscription(updatedSub);
+  }
+
+  /**
+   * Change the destination URL of a subscription.
+   *
+   * Whenever the URL changes, ownership of the new endpoint is unconfirmed.
+   * This method resets verification state to `"pending"` and immediately issues
+   * a fresh challenge so the subscriber must re-verify before deliveries resume.
+   *
+   * Returns the public subscription (secret omitted) with the new URL and the
+   * pending challenge embedded.
+   *
+   * Throws {@link WebhookSubscriptionNotFoundError} for unknown / foreign IDs.
+   */
+  async updateSubscriptionUrl(
+    accountId: string,
+    id: string,
+    newUrl: string,
+  ): Promise<WebhookSubscriptionPublic> {
+    // Validate the new URL first.
+    try {
+      new URL(newUrl);
+    } catch {
+      throw new Error('Invalid subscriber URL format');
+    }
+
+    const sub = await this.findOwnedSubscription(accountId, id);
+
+    // No-op if the URL is unchanged.
+    if (sub.url === newUrl) {
+      return toPublicSubscription(sub);
+    }
+
+    // Reset verification state for the new endpoint.
+    const withReset = this.ownershipVerifier.handleUrlChange(sub, newUrl);
+    // Issue a fresh challenge for the new URL.
+    const withChallenge = this.ownershipVerifier.issueChallenge(withReset, 'http_challenge');
+
+    const subscriptions = await this.readAllSubscriptions();
+    const index = subscriptions.findIndex((s) => s.id === id && s.accountId === accountId);
+    if (index === -1) {
+      throw new WebhookSubscriptionNotFoundError(id);
+    }
+    subscriptions[index] = withChallenge;
+    await this.writeJsonAtomic(this.subscriptionsPath, subscriptions);
+    return toPublicSubscription(withChallenge);
+  }
+
+  /**
+   * Run the periodic revalidation pass and persist any subscriptions whose
+   * state changed.
+   *
+   * Intended to be called by a background job or cron hook. Subscriptions
+   * whose `nextRevalidationAt` has elapsed receive a fresh challenge; for
+   * `http_challenge` subscriptions the platform delivers and verifies the
+   * challenge in-line. `dns_txt` subscriptions are set to `pending` and await
+   * the subscriber's DNS update.
+   *
+   * Returns the number of subscriptions that were re-challenged.
+   */
+  async runPeriodicRevalidation(): Promise<number> {
+    const all = await this.readAllSubscriptions();
+    const updated = await this.ownershipVerifier.scheduledRevalidation(all);
+
+    if (updated.length === 0) return 0;
+
+    // Merge the updated records back into the full list atomically.
+    const updatedById = new Map(updated.map((s) => [s.id, s]));
+    const merged = all.map((s) => updatedById.get(s.id) ?? s);
+    await this.writeJsonAtomic(this.subscriptionsPath, merged);
+    return updated.length;
+  }
    * Returns false when the subscription does not exist or belongs to another account.
    */
   async deleteSubscription(accountId: string, id: string): Promise<boolean> {
@@ -842,6 +969,19 @@ export class WebhookService {
     );
 
     for (const sub of matchingSubs) {
+      // Ownership gate (issue #385): do not deliver to destinations that have
+      // not completed ownership verification. A missing `ownershipVerification`
+      // field is treated as unverified so legacy records are gated until they
+      // complete the challenge flow.
+      if (!this.ownershipVerifier.isDeliveryAllowed(sub)) {
+        console.warn(
+          sanitizeString(
+            `[Webhook skipped] Sub ${sub.id} destination not ownership-verified (status: ${sub.ownershipVerification?.verificationStatus ?? 'missing'}); skipping delivery of ${event}`,
+          ),
+        );
+        continue;
+      }
+
       // Dedupe per subscription: one subscriber must not suppress delivery to
       // another subscriber that is also listening for the same source event.
       const sourceKey = getEventIdempotencyKey(event, eventData);
