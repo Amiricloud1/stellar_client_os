@@ -211,6 +211,14 @@ export interface CampaignRecord {
   sponsors: SponsorRecord[];
   /** Partner details are eligible for certificates only after independent verification. */
   nonprofitPartner?: CampaignNonprofitPartner;
+  /**
+   * The id of the accredited issuer (from IssuerAccreditationService) whose
+   * credentials were checked before the latest verified claim on this campaign
+   * was accepted (issue #352). Present only on campaigns that have gone through
+   * the accredited-issuer gate; older campaigns without this field retain their
+   * existing verification attribution unchanged.
+   */
+  verifiedIssuerId?: string;
   statusHistory: StatusHistoryEntry[];
   creatorVerification?: CampaignVerificationSummary;
   verification?: CampaignVerificationSummary;
