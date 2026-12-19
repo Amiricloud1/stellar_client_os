@@ -6,13 +6,15 @@
  * ingested events from RPC streams or transaction results.
  */
 
-export type SchemaFieldType = 'string' | 'number' | 'bigint' | 'boolean' | 'address' | 'bytes' | 'any';
+export type SchemaFieldType =
+  "string" | "number" | "bigint" | "boolean" | "address" | "bytes" | "any";
 
 export interface FieldDefinition {
   name: string;
   type: SchemaFieldType;
   required: boolean;
   description?: string;
+  enumValues?: readonly unknown[];
 }
 
 export interface EventSchemaDefinition {
@@ -38,6 +40,7 @@ export interface RawContractEvent {
 export interface EventPartition {
   network: string;
   deploymentId: string;
+  networkPassphrase?: string;
 }
 
 export interface ValidationResult {
@@ -47,6 +50,15 @@ export interface ValidationResult {
   parsedTopics?: Record<string, unknown>;
   parsedPayload?: Record<string, unknown>;
   partition?: EventPartition;
+  unknownVersion?: boolean;
+  resolvedVersion?: number;
+}
+
+interface SchemaResolution {
+  status: "exact" | "latest" | "unknown";
+  schema?: EventSchemaDefinition;
+  requestedVersion?: number;
+  resolvedVersion?: number;
 }
 
 export interface ValidatedContractEvent<TPayload = Record<string, unknown>> {
@@ -64,13 +76,13 @@ export interface ValidatedContractEvent<TPayload = Record<string, unknown>> {
 // ---------------------------------------------------------------------------
 
 /**
- * Registry of known deployments keyed by `${network}:${deploymentId}`.
+ * Registry of known deployments keyed by `${network}:${deploymentId}:${networkPassphrase}`.
  * Only deployments registered here may produce validated events.
  */
 const KNOWN_DEPLOYMENTS = new Set<string>();
 
-function deploymentKey(network: string, deploymentId: string): string {
-  return `${network}:${deploymentId}`;
+function deploymentKey(partition: EventPartition): string {
+  return `${partition.network}:${partition.deploymentId}:${partition.networkPassphrase ?? ""}`;
 }
 
 /**
@@ -78,16 +90,18 @@ function deploymentKey(network: string, deploymentId: string): string {
  */
 export function registerDeployment(partition: EventPartition): void {
   if (!partition || !partition.network || !partition.deploymentId) {
-    throw new Error('Deployment partition requires both network and deploymentId');
+    throw new Error(
+      "Deployment partition requires both network and deploymentId"
+    );
   }
-  KNOWN_DEPLOYMENTS.add(deploymentKey(partition.network, partition.deploymentId));
+  KNOWN_DEPLOYMENTS.add(deploymentKey(partition));
 }
 
 /**
  * Removes a deployment from the valid ingestion partitions.
  */
 export function unregisterDeployment(partition: EventPartition): void {
-  KNOWN_DEPLOYMENTS.delete(deploymentKey(partition.network, partition.deploymentId));
+  KNOWN_DEPLOYMENTS.delete(deploymentKey(partition));
 }
 
 /**
@@ -95,7 +109,7 @@ export function unregisterDeployment(partition: EventPartition): void {
  */
 export function isKnownDeployment(partition: EventPartition): boolean {
   if (!partition || !partition.network || !partition.deploymentId) return false;
-  return KNOWN_DEPLOYMENTS.has(deploymentKey(partition.network, partition.deploymentId));
+  return KNOWN_DEPLOYMENTS.has(deploymentKey(partition));
 }
 
 /**
@@ -105,106 +119,148 @@ export function clearDeployments(): void {
   KNOWN_DEPLOYMENTS.clear();
 }
 
+const DEPLOYMENT_EVENT_SCHEMAS = new Map<
+  string,
+  Map<string, EventSchemaDefinition>
+>();
+
+function deploymentSchemaKey(event: string, version: number): string {
+  return `${event}:v${version}`;
+}
+
+export function registerDeploymentEventSchema(
+  partition: EventPartition,
+  event: string,
+  version: number,
+  schema: EventSchemaDefinition
+): void {
+  const key = deploymentKey(partition);
+  let schemas = DEPLOYMENT_EVENT_SCHEMAS.get(key);
+  if (!schemas) {
+    schemas = new Map();
+    DEPLOYMENT_EVENT_SCHEMAS.set(key, schemas);
+  }
+  schemas.set(deploymentSchemaKey(event, version), schema);
+}
+
+export function unregisterDeploymentEventSchema(
+  partition: EventPartition,
+  event: string,
+  version: number
+): void {
+  DEPLOYMENT_EVENT_SCHEMAS.get(deploymentKey(partition))?.delete(
+    deploymentSchemaKey(event, version)
+  );
+}
+
+export function listDeploymentEventSchemas(
+  partition: EventPartition
+): EventSchemaDefinition[] {
+  return Array.from(
+    DEPLOYMENT_EVENT_SCHEMAS.get(deploymentKey(partition))?.values() ?? []
+  );
+}
+
+export function clearDeploymentEventSchemas(): void {
+  DEPLOYMENT_EVENT_SCHEMAS.clear();
+}
+
 // ---------------------------------------------------------------------------
 // Schema Registry
 // ---------------------------------------------------------------------------
 
 export const EVENT_SCHEMAS: Record<string, EventSchemaDefinition> = {
   // Payment Stream Events
-  'payment-stream:FeeCollected:v1': {
-    contract: 'payment-stream',
-    eventName: 'FeeCollected',
+  "payment-stream:FeeCollected:v1": {
+    contract: "payment-stream",
+    eventName: "FeeCollected",
     version: 1,
-    topics: [
-      { name: 'eventName', type: 'string', required: true },
-    ],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'streamId', type: 'bigint', required: true },
-      { name: 'recipient', type: 'address', required: true },
-      { name: 'amount', type: 'bigint', required: true },
-      { name: 'timestamp', type: 'number', required: false },
+      { name: "streamId", type: "bigint", required: true },
+      { name: "recipient", type: "address", required: true },
+      { name: "amount", type: "bigint", required: true },
+      { name: "timestamp", type: "number", required: false },
     ],
   },
-  'payment-stream:StreamDeposit:v1': {
-    contract: 'payment-stream',
-    eventName: 'StreamDeposit',
+  "payment-stream:StreamDeposit:v1": {
+    contract: "payment-stream",
+    eventName: "StreamDeposit",
     version: 1,
-    topics: [
-      { name: 'eventName', type: 'string', required: true },
-    ],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'streamId', type: 'bigint', required: true },
-      { name: 'sender', type: 'address', required: true },
-      { name: 'amount', type: 'bigint', required: true },
+      { name: "streamId", type: "bigint", required: true },
+      { name: "sender", type: "address", required: true },
+      { name: "amount", type: "bigint", required: true },
     ],
   },
-  'payment-stream:StreamPaused:v1': {
-    contract: 'payment-stream',
-    eventName: 'StreamPaused',
+  "payment-stream:StreamPaused:v1": {
+    contract: "payment-stream",
+    eventName: "StreamPaused",
     version: 1,
-    topics: [{ name: 'eventName', type: 'string', required: true }],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'streamId', type: 'bigint', required: true },
-      { name: 'pausedBy', type: 'address', required: true },
+      { name: "streamId", type: "bigint", required: true },
+      { name: "pausedBy", type: "address", required: true },
     ],
   },
-  'payment-stream:StreamResumed:v1': {
-    contract: 'payment-stream',
-    eventName: 'StreamResumed',
+  "payment-stream:StreamResumed:v1": {
+    contract: "payment-stream",
+    eventName: "StreamResumed",
     version: 1,
-    topics: [{ name: 'eventName', type: 'string', required: true }],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'streamId', type: 'bigint', required: true },
-      { name: 'resumedBy', type: 'address', required: true },
+      { name: "streamId", type: "bigint", required: true },
+      { name: "resumedBy", type: "address", required: true },
     ],
   },
 
   // Timelock Contract Events
-  'timelock:ActionProposed:v1': {
-    contract: 'timelock',
-    eventName: 'ActionProposed',
+  "timelock:ActionProposed:v1": {
+    contract: "timelock",
+    eventName: "ActionProposed",
     version: 1,
-    topics: [{ name: 'eventName', type: 'string', required: true }],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'admin', type: 'address', required: true },
-      { name: 'actionHash', type: 'bytes', required: true },
-      { name: 'target', type: 'address', required: false },
-      { name: 'description', type: 'string', required: true },
+      { name: "admin", type: "address", required: true },
+      { name: "actionHash", type: "bytes", required: true },
+      { name: "target", type: "address", required: false },
+      { name: "description", type: "string", required: true },
     ],
   },
-  'timelock:ActionExecuted:v1': {
-    contract: 'timelock',
-    eventName: 'ActionExecuted',
+  "timelock:ActionExecuted:v1": {
+    contract: "timelock",
+    eventName: "ActionExecuted",
     version: 1,
-    topics: [{ name: 'eventName', type: 'string', required: true }],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'admin', type: 'address', required: true },
-      { name: 'actionHash', type: 'bytes', required: true },
-      { name: 'target', type: 'address', required: false },
+      { name: "admin", type: "address", required: true },
+      { name: "actionHash", type: "bytes", required: true },
+      { name: "target", type: "address", required: false },
     ],
   },
-  'timelock:ActionCancelled:v1': {
-    contract: 'timelock',
-    eventName: 'ActionCancelled',
+  "timelock:ActionCancelled:v1": {
+    contract: "timelock",
+    eventName: "ActionCancelled",
     version: 1,
-    topics: [{ name: 'eventName', type: 'string', required: true }],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'admin', type: 'address', required: true },
-      { name: 'actionHash', type: 'bytes', required: true },
+      { name: "admin", type: "address", required: true },
+      { name: "actionHash", type: "bytes", required: true },
     ],
   },
 
   // Distributor Contract Events
-  'distributor:DistributeBatch:v1': {
-    contract: 'distributor',
-    eventName: 'DistributeBatch',
+  "distributor:DistributeBatch:v1": {
+    contract: "distributor",
+    eventName: "DistributeBatch",
     version: 1,
-    topics: [{ name: 'eventName', type: 'string', required: true }],
+    topics: [{ name: "eventName", type: "string", required: true }],
     payload: [
-      { name: 'token', type: 'address', required: true },
-      { name: 'sender', type: 'address', required: true },
-      { name: 'recipientCount', type: 'number', required: true },
-      { name: 'totalAmount', type: 'bigint', required: true },
+      { name: "token", type: "address", required: true },
+      { name: "sender", type: "address", required: true },
+      { name: "recipientCount", type: "number", required: true },
+      { name: "totalAmount", type: "bigint", required: true },
     ],
   },
 };
@@ -231,7 +287,7 @@ export function getEventSchema(
 
   // Find highest version
   const matching = Object.values(EVENT_SCHEMAS).filter(
-    s => s.contract === contract && s.eventName === eventName
+    (s) => s.contract === contract && s.eventName === eventName
   );
 
   if (matching.length === 0) return undefined;
@@ -256,16 +312,65 @@ export function resolveSchemaVersion(
   if (version !== undefined) {
     const schema = EVENT_SCHEMAS[`${contract}:${eventName}:v${version}`];
     if (schema) {
-      return { status: 'exact', schema, requestedVersion: version, resolvedVersion: schema.version };
+      return {
+        status: "exact",
+        schema,
+        requestedVersion: version,
+        resolvedVersion: schema.version,
+      };
     }
-    return { status: 'unknown', requestedVersion: version };
+    return { status: "unknown", requestedVersion: version };
   }
 
   const latest = getEventSchema(contract, eventName);
   if (latest) {
-    return { status: 'latest', schema: latest, resolvedVersion: latest.version };
+    return {
+      status: "latest",
+      schema: latest,
+      resolvedVersion: latest.version,
+    };
   }
-  return { status: 'unknown' };
+  return { status: "unknown" };
+}
+
+function resolveSchemaVersionForPartition(
+  contract: string,
+  eventName: string,
+  version: number | undefined,
+  partition?: EventPartition
+): SchemaResolution {
+  const deploymentSchemas = partition
+    ? DEPLOYMENT_EVENT_SCHEMAS.get(deploymentKey(partition))
+    : undefined;
+
+  const find = (v: number): EventSchemaDefinition | undefined =>
+    deploymentSchemas?.get(deploymentSchemaKey(eventName, v)) ??
+    EVENT_SCHEMAS[`${contract}:${eventName}:v${v}`];
+
+  if (version !== undefined) {
+    const schema = find(version);
+    if (schema) {
+      return {
+        status: "exact",
+        schema,
+        requestedVersion: version,
+        resolvedVersion: schema.version,
+      };
+    }
+    return { status: "unknown", requestedVersion: version };
+  }
+
+  const candidates = [
+    ...(deploymentSchemas?.values() ?? []),
+    ...Object.values(EVENT_SCHEMAS),
+  ].filter((s) => s.contract === contract && s.eventName === eventName);
+
+  if (candidates.length === 0) return { status: "unknown" };
+
+  const latest = candidates.reduce((best, s) =>
+    s.version > best.version ? s : best
+  );
+  return { status: "latest", schema: latest, resolvedVersion: latest.version };
 }
 
 /**
@@ -287,7 +392,7 @@ export function validateContractEvent(
     if (!partition.network || !partition.deploymentId) {
       return {
         valid: false,
-        errors: ['Partition requires both network and deploymentId'],
+        errors: ["Partition requires both network and deploymentId"],
         schema,
         partition,
       };
@@ -307,7 +412,7 @@ export function validateContractEvent(
   if (!raw || !Array.isArray(raw.topic)) {
     return {
       valid: false,
-      errors: ['Event must have a topic array'],
+      errors: ["Event must have a topic array"],
       schema,
       partition,
     };
@@ -329,15 +434,18 @@ export function validateContractEvent(
           `Topic "${field.name}" expected type ${field.type}, got ${typeof value}`
         );
       }
+      if (field.enumValues !== undefined && !field.enumValues.includes(value)) {
+        errors.push(`Topic "${field.name}" has unsupported enum value`);
+      }
       parsedTopics[field.name] = value;
     }
   }
 
   // Validate payload
   const parsedPayload: Record<string, unknown> = {};
-  if (typeof raw.value !== 'object' || raw.value === null) {
-    if (schema.payload.some(f => f.required)) {
-      errors.push('Event payload must be an object/record or tuple');
+  if (typeof raw.value !== "object" || raw.value === null) {
+    if (schema.payload.some((f) => f.required)) {
+      errors.push("Event payload must be an object/record or tuple");
     }
   } else {
     const isArrayPayload = Array.isArray(raw.value);
@@ -360,6 +468,14 @@ export function validateContractEvent(
         if (!matchesType(value, field.type)) {
           errors.push(
             `Payload field "${field.name}" expected type ${field.type}, got ${typeof value}`
+          );
+        }
+        if (
+          field.enumValues !== undefined &&
+          !field.enumValues.includes(value)
+        ) {
+          errors.push(
+            `Payload field "${field.name}" has unsupported enum value`
           );
         }
         parsedPayload[field.name] = value;
@@ -389,30 +505,54 @@ export function validateContractEventVersioned(
   raw: RawContractEvent,
   contract: string,
   eventName: string,
-  version?: number
+  version?: number,
+  partition?: EventPartition
 ): ValidationResult {
-  const resolution = resolveSchemaVersion(contract, eventName, version);
+  if (partition !== undefined) {
+    if (!partition.network || !partition.deploymentId) {
+      return {
+        valid: false,
+        errors: ["Partition requires both network and deploymentId"],
+        partition,
+      };
+    }
+    if (!isKnownDeployment(partition)) {
+      return {
+        valid: false,
+        errors: [
+          `unknown deployment "${partition.deploymentId}" on network "${partition.network}"`,
+        ],
+        partition,
+      };
+    }
+  }
+
+  const resolution = resolveSchemaVersionForPartition(
+    contract,
+    eventName,
+    version,
+    partition
+  );
 
   if (!resolution.schema) {
     return {
       valid: false,
       errors: [
         `Unknown schema version for ${contract}:${eventName}` +
-          (version !== undefined ? ` v${version}` : ''),
+          (version !== undefined ? ` v${version}` : ""),
       ],
       unknownVersion: true,
       resolvedVersion: resolution.requestedVersion,
-      parsedTopics: Array.isArray(raw?.topic)
-        ? { raw: raw.topic }
-        : undefined,
+      parsedTopics: Array.isArray(raw?.topic) ? { raw: raw.topic } : undefined,
       parsedPayload:
-        raw && typeof raw.value === 'object' && raw.value !== null
+        raw && typeof raw.value === "object" && raw.value !== null
           ? { raw: raw.value }
           : undefined,
+      partition,
     };
   }
 
-  return validateContractEvent(raw, resolution.schema);
+  return validateContractEvent(raw, resolution.schema, partition);
 }
 
 /**
@@ -429,61 +569,71 @@ export function assertBackwardCompatibility(
   newSchema: EventSchemaDefinition
 ): void {
   if (oldSchema.contract !== newSchema.contract) {
-    throw new Error(`Contract mismatch: ${oldSchema.contract} vs ${newSchema.contract}`);
+    throw new Error(
+      `Contract mismatch: ${oldSchema.contract} vs ${newSchema.contract}`
+    );
   }
   if (oldSchema.eventName !== newSchema.eventName) {
-    throw new Error(`Event name mismatch: ${oldSchema.eventName} vs ${newSchema.eventName}`);
+    throw new Error(
+      `Event name mismatch: ${oldSchema.eventName} vs ${newSchema.eventName}`
+    );
   }
   if (newSchema.version <= oldSchema.version) {
-    throw new Error(`New version (${newSchema.version}) must be higher than old version (${oldSchema.version})`);
+    throw new Error(
+      `New version (${newSchema.version}) must be higher than old version (${oldSchema.version})`
+    );
   }
 
   // Check payload fields
-  const oldFieldMap = new Map(oldSchema.payload.map(f => [f.name, f]));
-  const newFieldMap = new Map(newSchema.payload.map(f => [f.name, f]));
+  const oldFieldMap = new Map(oldSchema.payload.map((f) => [f.name, f]));
+  const newFieldMap = new Map(newSchema.payload.map((f) => [f.name, f]));
 
   // Ensure old required fields are still supported
   for (const [name, oldField] of oldFieldMap) {
     const newField = newFieldMap.get(name);
     if (!newField && oldField.required) {
-      throw new Error(`Breaking change: required field "${name}" was removed in v${newSchema.version}`);
+      throw new Error(
+        `Breaking change: required field "${name}" was removed in v${newSchema.version}`
+      );
     }
   }
 
   // Ensure any new fields are optional
   for (const [name, newField] of newFieldMap) {
     if (!oldFieldMap.has(name) && newField.required) {
-      throw new Error(`Breaking change: newly added field "${name}" must be optional in v${newSchema.version}`);
+      throw new Error(
+        `Breaking change: newly added field "${name}" must be optional in v${newSchema.version}`
+      );
     }
   }
 }
 
 function matchesType(value: unknown, expectedType: SchemaFieldType): boolean {
-  if (expectedType === 'any') return true;
+  if (expectedType === "any") return true;
 
-  if (expectedType === 'address' || expectedType === 'string') {
-    return typeof value === 'string';
+  if (expectedType === "address" || expectedType === "string") {
+    return typeof value === "string";
   }
 
-  if (expectedType === 'number') {
-    return typeof value === 'number' && Number.isFinite(value);
+  if (expectedType === "number") {
+    return typeof value === "number" && Number.isFinite(value);
   }
 
-  if (expectedType === 'bigint') {
+  if (expectedType === "bigint") {
     return (
-      typeof value === 'bigint' ||
-      (typeof value === 'string' && /^-?\d+$/.test(value)) ||
-      (typeof value === 'number' && Number.isSafeInteger(value))
+      typeof value === "bigint" ||
+      (typeof value === "string" && /^-?\d+$/.test(value)) ||
+      (typeof value === "number" && Number.isSafeInteger(value))
     );
   }
 
-  if (expectedType === 'boolean') {
-    return typeof value === 'boolean';
+  if (expectedType === "boolean") {
+    return typeof value === "boolean";
   }
 
-  if (expectedType === 'bytes') {
+  if (expectedType === "bytes") {
     return (
-      typeof value === 'string' ||
+      typeof value === "string" ||
       value instanceof Uint8Array ||
       Buffer.isBuffer(value)
     );
