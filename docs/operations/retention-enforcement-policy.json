@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.0.0",
+  "recordClasses": {
+    "tax": {
+      "retentionDays": 2555,
+      "supportsLegalHold": true,
+      "batchLimit": 250
+    },
+    "verification": {
+      "retentionDays": 1095,
+      "supportsLegalHold": true,
+      "batchLimit": 500
+    },
+    "upload_metadata": {
+      "retentionDays": 90,
+      "supportsLegalHold": true,
+      "batchLimit": 1000
+    }
+  },
+  "executionDefaults": {
+    "dryRunByDefault": true,
+    "idempotencyKeyFields": [
+      "jobRunId",
+      "recordId",
+      "category"
+    ],
+    "auditAction": "delete.personal_record"
+  }
+}
