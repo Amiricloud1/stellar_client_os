@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.0.0",
+  "prohibitSyntheticSuccessPlaceholders": true,
+  "dependencies": [
+    {
+      "dependency": "Soroban RPC & Stellar Network",
+      "criticality": "CRITICAL_BLOCKING",
+      "affectedFlows": [
+        "pledge submission",
+        "stream withdrawal",
+        "campaign creation"
+      ],
+      "degradedMode": "FAIL_CLOSED_READ_ONLY",
+      "statusCode": "DEPENDENCY_UNAVAILABLE"
+    },
+    {
+      "dependency": "Campaign & Impact Event Indexer",
+      "criticality": "CRITICAL_READ_STALE_ALLOWED",
+      "affectedFlows": [
+        "campaign feed",
+        "activity timeline"
+      ],
+      "degradedMode": "STALE_SNAPSHOT_WITH_AGE_BADGE",
+      "statusCode": "SERVING_STALE_PROJECTION"
+    },
+    {
+      "dependency": "IPFS / Off-Chain Media & Species Thumbnails",
+      "criticality": "OPTIONAL_ENHANCEMENT",
+      "affectedFlows": [
+        "tree photo gallery",
+        "NFT artwork preview"
+      ],
+      "degradedMode": "OMIT_MEDIA_SHOW_VERIFIED_HASH",
+      "statusCode": "MEDIA_GATEWAY_DEGRADED"
+    },
+    {
+      "dependency": "Fiat FX Display Quote Service",
+      "criticality": "OPTIONAL_ENHANCEMENT",
+      "affectedFlows": [
+        "fiat equivalent subtitle"
+      ],
+      "degradedMode": "NATIVE_ASSET_ONLY",
+      "statusCode": "FX_QUOTE_UNAVAILABLE"
+    },
+    {
+      "dependency": "Email Digest & Push Notifications",
+      "criticality": "OPTIONAL_ASYNC",
+      "affectedFlows": [
+        "post-donation receipt email",
+        "mobile push alert"
+      ],
+      "degradedMode": "QUEUE_FOR_RETRY_SHOW_ONCHAIN_RECEIPT",
+      "statusCode": "NOTIFICATION_DEFERRED"
+    }
+  ]
+}
