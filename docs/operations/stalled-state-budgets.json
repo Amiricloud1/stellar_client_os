@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "transitions": [
+    {
+      "entity": "campaign",
+      "state": "SubmittedForVerification",
+      "warningAgeSeconds": 86400,
+      "stalledBudgetSeconds": 259200,
+      "ownerRoute": "Contracts team + Backend/API owners",
+      "requiredRemediationEvidence": [
+        "campaignId",
+        "sorobanLedgerStateProof",
+        "verifierAssignmentRecord",
+        "requestId"
+      ]
+    },
+    {
+      "entity": "campaign",
+      "state": "SucceededPendingPayout",
+      "warningAgeSeconds": 3600,
+      "stalledBudgetSeconds": 21600,
+      "ownerRoute": "Contracts team",
+      "requiredRemediationEvidence": [
+        "campaignId",
+        "onChainBalanceSnapshot",
+        "creatorAuthCheck",
+        "horizonEventCursor"
+      ]
+    },
+    {
+      "entity": "campaign",
+      "state": "ExpiredPendingRefunds",
+      "warningAgeSeconds": 7200,
+      "stalledBudgetSeconds": 43200,
+      "ownerRoute": "Contracts team + Backend/API owners",
+      "requiredRemediationEvidence": [
+        "campaignId",
+        "deadlineLedgerCloseTime",
+        "escrowBalanceReconciliation"
+      ]
+    },
+    {
+      "entity": "payout_stream",
+      "state": "PausedDisputed",
+      "warningAgeSeconds": 172800,
+      "stalledBudgetSeconds": 604800,
+      "ownerRoute": "Contracts team (dispute-arbiter)",
+      "requiredRemediationEvidence": [
+        "streamId",
+        "disputeCaseId",
+        "arbiterQuorumDecisionHash"
+      ]
+    }
+  ]
+}
