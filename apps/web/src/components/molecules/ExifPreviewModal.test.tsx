@@ -10,13 +10,19 @@ const sampleData: ExifSummary = {
   gps: { latitude: 6.5244, longitude: 3.3792 },
   timestamp: "2026-01-15T10:30:00.000Z",
   device: { make: "Apple", model: "iPhone 15" },
+  orientation: 1,
+  gpsRedacted: false,
 };
 
 const emptyData: ExifSummary = {
   gps: null,
   timestamp: null,
   device: { make: null, model: null },
+  orientation: null,
+  gpsRedacted: false,
 };
+
+const defaultChoice = { redactLocation: true, retainOriginalLocally: false };
 
 // ---------------------------------------------------------------------------
 // Loading state
@@ -29,6 +35,8 @@ describe("ExifPreviewModal – loading state", () => {
         status="loading"
         data={null}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
@@ -44,6 +52,8 @@ describe("ExifPreviewModal – loading state", () => {
         status="loading"
         data={null}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
@@ -64,11 +74,13 @@ describe("ExifPreviewModal – success state", () => {
         status="success"
         data={sampleData}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
     );
-    expect(screen.getByText(/6.52440, 3.37920/)).toBeTruthy();
+    expect(screen.getByText('Will be removed before upload')).toBeTruthy();
   });
 
   it("renders device make and model", () => {
@@ -78,6 +90,8 @@ describe("ExifPreviewModal – success state", () => {
         status="success"
         data={sampleData}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
@@ -92,11 +106,29 @@ describe("ExifPreviewModal – success state", () => {
         status="success"
         data={emptyData}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
     );
     expect(screen.getAllByText("Not available").length).toBe(3);
+  });
+
+  it("shows coordinates when redaction is disabled", () => {
+    render(
+      <ExifPreviewModal
+        open
+        status="success"
+        data={sampleData}
+        error={null}
+        choice={{ redactLocation: false, retainOriginalLocally: false }}
+        onChoiceChange={() => {}}
+        onConfirm={() => {}}
+        onCancel={() => {}}
+      />
+    );
+    expect(screen.getByText(/6.52440, 3.37920/)).toBeTruthy();
   });
 
   it("calls onConfirm when 'Confirm & Submit' is clicked", () => {
@@ -107,6 +139,8 @@ describe("ExifPreviewModal – success state", () => {
         status="success"
         data={sampleData}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={onConfirm}
         onCancel={() => {}}
       />
@@ -123,6 +157,8 @@ describe("ExifPreviewModal – success state", () => {
         status="success"
         data={sampleData}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={onCancel}
       />
@@ -143,6 +179,8 @@ describe("ExifPreviewModal – error state", () => {
         status="error"
         data={null}
         error="Could not read file metadata."
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
@@ -158,6 +196,8 @@ describe("ExifPreviewModal – error state", () => {
         status="error"
         data={null}
         error="Could not read file metadata."
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={onConfirm}
         onCancel={() => {}}
       />
@@ -180,6 +220,8 @@ describe("ExifPreviewModal – accessibility", () => {
         status="idle"
         data={null}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
@@ -194,6 +236,8 @@ describe("ExifPreviewModal – accessibility", () => {
         status="success"
         data={sampleData}
         error={null}
+        choice={defaultChoice}
+        onChoiceChange={() => {}}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
