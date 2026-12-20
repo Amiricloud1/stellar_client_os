@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContractDeploymentReadinessScorecard",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "contractName",
+    "targetNetwork",
+    "wasmSha256",
+    "evaluatedAt",
+    "overallDecision",
+    "blockingChecksPassed",
+    "advisoryWarningsCount",
+    "criteria"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "contractName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targetNetwork": {
+      "enum": [
+        "testnet",
+        "mainnet"
+      ]
+    },
+    "wasmSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evaluatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "overallDecision": {
+      "enum": [
+        "READY",
+        "READY_WITH_ADVISORIES",
+        "BLOCKED"
+      ]
+    },
+    "blockingChecksPassed": {
+      "type": "boolean"
+    },
+    "advisoryWarningsCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "tier",
+          "status",
+          "evidenceArtifact"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "BLOCKING",
+              "ADVISORY"
+            ]
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "evidenceArtifact": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
