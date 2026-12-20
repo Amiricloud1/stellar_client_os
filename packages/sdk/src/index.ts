@@ -116,6 +116,30 @@ export {
   type ProjectionReplayErrorCode,
   type ProjectionReducer,
 } from "./utils/ProjectionReplayEngine.js";
+export {
+  type SchemaFieldType,
+  type FieldDefinition,
+  type EventSchemaDefinition,
+  type RawContractEvent,
+  type EventPartition as EventValidationPartition,
+  type ValidationResult as EventValidationResult,
+  type ValidatedContractEvent,
+  EVENT_SCHEMAS,
+  registerDeployment,
+  unregisterDeployment,
+  isKnownDeployment,
+  clearDeployments,
+  registerDeploymentEventSchema,
+  unregisterDeploymentEventSchema,
+  listDeploymentEventSchemas,
+  clearDeploymentEventSchemas,
+  registerEventSchema,
+  getEventSchema,
+  resolveSchemaVersion,
+  validateContractEvent,
+  validateContractEventVersioned,
+  assertBackwardCompatibility,
+} from "./utils/event-validator.js";
 export * from "./utils/networkDetection.js";
 export * from "./utils/streamHistory.js";
 export * from "./utils/BalanceWatcher.js";
