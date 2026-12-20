@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "1.0.0",
+  "contracts": [
+    {
+      "contract": "campaign-funding",
+      "entryPoints": [
+        {
+          "fn": "initialize",
+          "allowedRoles": [
+            "uninitialized_admin"
+          ],
+          "unauthorizedError": "AlreadyInitialized",
+          "positiveTest": "test_initialize_by_admin_succeeds",
+          "negativeTest": "test_reinitialize_rejected"
+        },
+        {
+          "fn": "set_fee_rate",
+          "allowedRoles": [
+            "protocol_admin"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_admin_set_fee_rate",
+          "negativeTest": "test_non_admin_set_fee_rate_rejected"
+        },
+        {
+          "fn": "claim_funds",
+          "allowedRoles": [
+            "campaign_creator"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_creator_claim_funds",
+          "negativeTest": "test_stranger_claim_funds_rejected"
+        },
+        {
+          "fn": "approve_tree_verification",
+          "allowedRoles": [
+            "assigned_verifier"
+          ],
+          "unauthorizedError": "Error::UnauthorizedVerifier (#42)",
+          "positiveTest": "test_assigned_verifier_approves",
+          "negativeTest": "test_unassigned_verifier_rejected"
+        }
+      ]
+    },
+    {
+      "contract": "donor-verification",
+      "entryPoints": [
+        {
+          "fn": "update_root",
+          "allowedRoles": [
+            "protocol_admin"
+          ],
+          "unauthorizedError": "Error::NotAdmin (#1)",
+          "positiveTest": "test_admin_update_root",
+          "negativeTest": "test_non_admin_update_root_rejected"
+        },
+        {
+          "fn": "revoke_nullifier",
+          "allowedRoles": [
+            "protocol_admin"
+          ],
+          "unauthorizedError": "Error::NotAdmin (#1)",
+          "positiveTest": "test_admin_revoke_nullifier",
+          "negativeTest": "test_non_admin_revoke_nullifier_rejected"
+        }
+      ]
+    },
+    {
+      "contract": "payment-stream",
+      "entryPoints": [
+        {
+          "fn": "pause_stream",
+          "allowedRoles": [
+            "stream_sender",
+            "authorized_delegate"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_sender_pause_stream",
+          "negativeTest": "test_recipient_cannot_pause_stream"
+        },
+        {
+          "fn": "cancel_stream",
+          "allowedRoles": [
+            "stream_sender"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_sender_cancel_stream",
+          "negativeTest": "test_third_party_cancel_rejected"
+        },
+        {
+          "fn": "withdraw",
+          "allowedRoles": [
+            "stream_recipient",
+            "authorized_delegate"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_recipient_withdraw",
+          "negativeTest": "test_sender_cannot_withdraw_recipient_funds"
+        }
+      ]
+    },
+    {
+      "contract": "upgrade-proxy",
+      "entryPoints": [
+        {
+          "fn": "approve_upgrade",
+          "allowedRoles": [
+            "multisig_approver"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_approver_quorum_upgrade",
+          "negativeTest": "test_non_approver_upgrade_rejected"
+        },
+        {
+          "fn": "emergency_rollback",
+          "allowedRoles": [
+            "protocol_admin"
+          ],
+          "unauthorizedError": "Error::Unauthorized (#3)",
+          "positiveTest": "test_admin_emergency_rollback",
+          "negativeTest": "test_stranger_emergency_rollback_rejected"
+        }
+      ]
+    }
+  ]
+}
