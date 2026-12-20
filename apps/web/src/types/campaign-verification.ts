@@ -46,6 +46,12 @@ export interface VerificationEvidence {
   underwriterId?: string;
   insurancePolicyId?: string;
   /**
+   * The accredited issuer whose credential was used to accept this evidence as
+   * a verified environmental claim (issue #352). Null-safe: existing evidence
+   * records without an issuer retain historical attribution unchanged.
+   */
+  issuerId?: string;
+  /**
    * Monotonic version of this evidence record. Comments are anchored to a
    * specific evidence version so discussions remain attributable even after
    * the evidence is re-uploaded or amended.
@@ -99,6 +105,16 @@ export interface VerificationAuditEntry {
   comment?: string;
   evidenceId?: string;
   evidenceUrl?: string;
+  /** Evidence version this entry references, used by reviewer-comment events. */
+  evidenceVersion?: number;
+  /** For comment-resolution events: the id of the comment being resolved. */
+  commentId?: string;
+  /**
+   * The accredited issuer whose credential authorised this verification event
+   * (issue #352). Present on "approved" events when an issuer was checked via
+   * assertClaimEligible before the approval was persisted.
+   */
+  issuerId?: string;
   previousHash: string | null;
   entryHash: string;
   blockchainTxHash: string;
@@ -112,6 +128,16 @@ export interface AppendVerificationEventInput {
   comment?: string;
   evidenceId?: string;
   evidenceUrl?: string;
+  /** Evidence version this event is anchored to. */
+  evidenceVersion?: number;
+  /** Comment id for comment-resolution events. */
+  commentId?: string;
+  /**
+   * Accredited issuer id whose accreditation was checked before this claim was
+   * accepted (issue #352). Included in the hash-chain canonical to preserve
+   * attribution immutably.
+   */
+  issuerId?: string;
   blockchainTxHash?: string;
   ledgerSequence?: number;
 }

@@ -452,3 +452,496 @@ fn test_get_audit_trail_paginated_boundaries_and_cursors() {
     assert_eq!(page_empty.len(), 0);
     assert_eq!(cursor_empty, None);
 }
+
+// ===========================================================================
+// Issuer accreditation tests — issue #352
+// ===========================================================================
+
+fn setup_issuer_env(env: &Env) -> (CampaignVerificationAuditContractClient<'_>, Address) {
+    env.mock_all_auths();
+    env.ledger().set_timestamp(1_700_000_000);
+    let contract_id = env.register_contract(None, CampaignVerificationAuditContract);
+    let client = CampaignVerificationAuditContractClient::new(env, &contract_id);
+    let admin = Address::generate(env);
+    client.initialize(&admin);
+    (client, admin)
+}
+
+fn make_scopes(env: &Env, scope: IssuerCredentialScope) -> Vec<IssuerCredentialScope> {
+    let mut v = Vec::new(env);
+    v.push_back(scope);
+    v
+}
+
+// ---------------------------------------------------------------------------
+// Happy-path: full accreditation lifecycle
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_issuer_register_and_accredit_happy_path() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let name = String::from_str(&env, "Gold Standard Foundation");
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+
+    // Register — profile must start in Pending.
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    let profile = client.get_issuer_profile(&issuer).unwrap();
+    assert_eq!(profile.status, IssuerStatus::Pending);
+    assert_eq!(profile.accredited_at, 0);
+    assert_eq!(profile.accreditation_expires_at, 0);
+    assert_eq!(profile.review_due_at, 0);
+    assert_eq!(profile.review_interval_secs, DEFAULT_REVIEW_INTERVAL_SECS);
+    assert_eq!(profile.registered_at, 1_700_000_000);
+
+    // Accredit for 365 days.
+    let one_year: u64 = 365 * 24 * 60 * 60;
+    client.accredit_issuer(&admin, &issuer, &one_year);
+    let profile = client.get_issuer_profile(&issuer).unwrap();
+    assert_eq!(profile.status, IssuerStatus::Accredited);
+    assert_eq!(profile.accredited_at, 1_700_000_000);
+    assert_eq!(profile.accreditation_expires_at, 1_700_000_000 + one_year);
+    assert_eq!(profile.review_due_at, 1_700_000_000 + DEFAULT_REVIEW_INTERVAL_SECS);
+
+    // Claim gate passes for an accredited issuer within validity window.
+    client.assert_issuer_claim_eligible(&issuer);
+}
+
+#[test]
+fn test_issuer_periodic_review_advances_review_due_at() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::Reforestation);
+    let name = String::from_str(&env, "Verra Registry");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(2 * 365 * 24 * 60 * 60));
+
+    let first_review_due = client.get_issuer_profile(&issuer).unwrap().review_due_at;
+
+    // Advance ledger time by 90 days and schedule next review.
+    env.ledger().set_timestamp(1_700_000_000 + 90 * 24 * 60 * 60);
+    // 0 → reuse stored interval.
+    client.schedule_issuer_review(&admin, &issuer, &0u64);
+
+    let new_review_due = client.get_issuer_profile(&issuer).unwrap().review_due_at;
+    assert!(new_review_due > first_review_due, "review_due_at must advance after a periodic review");
+
+    // Claim gate still passes after the review is scheduled.
+    client.assert_issuer_claim_eligible(&issuer);
+}
+
+#[test]
+fn test_issuer_periodic_review_custom_interval() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::BlueCarbon);
+    let name = String::from_str(&env, "Blue Carbon Alliance");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 24 * 60 * 60));
+
+    env.ledger().set_timestamp(1_700_000_000 + 30 * 24 * 60 * 60);
+    let sixty_days: u64 = 60 * 24 * 60 * 60;
+    client.schedule_issuer_review(&admin, &issuer, &sixty_days);
+
+    let profile = client.get_issuer_profile(&issuer).unwrap();
+    assert_eq!(profile.review_interval_secs, sixty_days);
+    let expected_due = 1_700_000_000 + 30 * 24 * 60 * 60 + sixty_days;
+    assert_eq!(profile.review_due_at, expected_due);
+}
+
+// ---------------------------------------------------------------------------
+// Claim gate: blocking cases
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_assert_issuer_claim_eligible_blocks_pending_issuer() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Pending Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+
+    let result = client.try_assert_issuer_claim_eligible(&issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerNotAccredited)));
+}
+
+#[test]
+fn test_assert_issuer_claim_eligible_blocks_expired_accreditation() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Expiring Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+
+    // Accredit for exactly 1 day.
+    let one_day: u64 = 86_400;
+    client.accredit_issuer(&admin, &issuer, &one_day);
+
+    // One second before expiry: gate passes.
+    env.ledger().set_timestamp(1_700_000_000 + one_day - 1);
+    client.assert_issuer_claim_eligible(&issuer);
+
+    // At the exact expiry timestamp: gate blocks.
+    env.ledger().set_timestamp(1_700_000_000 + one_day);
+    let result = client.try_assert_issuer_claim_eligible(&issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerAccreditationExpired)));
+}
+
+#[test]
+fn test_assert_issuer_claim_eligible_blocks_suspended_issuer() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::Biodiversity);
+    let name = String::from_str(&env, "Suspended Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 86_400));
+
+    // Gate passes while accredited.
+    client.assert_issuer_claim_eligible(&issuer);
+
+    // Suspend the issuer.
+    client.suspend_issuer(&admin, &issuer);
+    let result = client.try_assert_issuer_claim_eligible(&issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerSuspended)));
+}
+
+#[test]
+fn test_assert_issuer_claim_eligible_blocks_revoked_issuer() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::SoilCarbon);
+    let name = String::from_str(&env, "Revoked Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 86_400));
+    client.revoke_issuer(&admin, &issuer);
+
+    let result = client.try_assert_issuer_claim_eligible(&issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerRevoked)));
+}
+
+#[test]
+fn test_assert_issuer_claim_eligible_unknown_issuer_returns_not_found() {
+    let env = Env::default();
+    let (client, _admin) = setup_issuer_env(&env);
+    let ghost = Address::generate(&env);
+
+    let result = client.try_assert_issuer_claim_eligible(&ghost);
+    assert_eq!(result, Err(Ok(AuditError::IssuerNotFound)));
+}
+
+// ---------------------------------------------------------------------------
+// Suspension / reinstatement
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_suspend_and_reinstate_issuer() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Reinstatable Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 86_400));
+
+    let profile_before = client.get_issuer_profile(&issuer).unwrap();
+
+    client.suspend_issuer(&admin, &issuer);
+    assert_eq!(
+        client.get_issuer_profile(&issuer).unwrap().status,
+        IssuerStatus::Suspended
+    );
+
+    client.reinstate_issuer(&admin, &issuer);
+    let profile_after = client.get_issuer_profile(&issuer).unwrap();
+    assert_eq!(profile_after.status, IssuerStatus::Accredited);
+    // Expiry and review dates are preserved across the suspend/reinstate cycle.
+    assert_eq!(
+        profile_after.accreditation_expires_at,
+        profile_before.accreditation_expires_at
+    );
+    assert_eq!(profile_after.review_due_at, profile_before.review_due_at);
+
+    // Gate passes again after reinstatement.
+    client.assert_issuer_claim_eligible(&issuer);
+}
+
+#[test]
+fn test_suspend_non_accredited_issuer_is_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Still Pending");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+
+    // Cannot suspend a Pending issuer.
+    let result = client.try_suspend_issuer(&admin, &issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerWrongStatus)));
+}
+
+#[test]
+fn test_reinstate_non_suspended_issuer_is_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Healthy Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 86_400));
+
+    // Cannot reinstate an accredited (non-suspended) issuer.
+    let result = client.try_reinstate_issuer(&admin, &issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerWrongStatus)));
+}
+
+// ---------------------------------------------------------------------------
+// Revocation
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_revoke_issuer_from_every_non_revoked_state() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+
+    // From Pending.
+    let issuer_a = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    client.register_issuer(&admin, &issuer_a, &String::from_str(&env, "Org A"), &scopes, &0u64);
+    client.revoke_issuer(&admin, &issuer_a);
+    assert_eq!(
+        client.get_issuer_profile(&issuer_a).unwrap().status,
+        IssuerStatus::Revoked
+    );
+
+    // From Accredited.
+    let issuer_b = Address::generate(&env);
+    client.register_issuer(&admin, &issuer_b, &String::from_str(&env, "Org B"), &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer_b, &(365 * 86_400));
+    client.revoke_issuer(&admin, &issuer_b);
+    assert_eq!(
+        client.get_issuer_profile(&issuer_b).unwrap().status,
+        IssuerStatus::Revoked
+    );
+
+    // From Suspended.
+    let issuer_c = Address::generate(&env);
+    client.register_issuer(&admin, &issuer_c, &String::from_str(&env, "Org C"), &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer_c, &(365 * 86_400));
+    client.suspend_issuer(&admin, &issuer_c);
+    client.revoke_issuer(&admin, &issuer_c);
+    assert_eq!(
+        client.get_issuer_profile(&issuer_c).unwrap().status,
+        IssuerStatus::Revoked
+    );
+}
+
+#[test]
+fn test_double_revoke_is_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Once Only Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.revoke_issuer(&admin, &issuer);
+
+    let result = client.try_revoke_issuer(&admin, &issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerWrongStatus)));
+}
+
+// ---------------------------------------------------------------------------
+// Boundary / input-validation cases
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_register_issuer_duplicate_address_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Unique Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+
+    let result = client.try_register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    assert_eq!(result, Err(Ok(AuditError::IssuerAlreadyRegistered)));
+}
+
+#[test]
+fn test_register_issuer_empty_name_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let empty = String::from_str(&env, "");
+
+    let result = client.try_register_issuer(&admin, &issuer, &empty, &scopes, &0u64);
+    assert_eq!(result, Err(Ok(AuditError::EmptyDetails)));
+}
+
+#[test]
+fn test_register_issuer_empty_scopes_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let empty_scopes: Vec<IssuerCredentialScope> = Vec::new(&env);
+    let name = String::from_str(&env, "No-Scope Org");
+
+    let result = client.try_register_issuer(&admin, &issuer, &name, &empty_scopes, &0u64);
+    assert_eq!(result, Err(Ok(AuditError::EmptyCredentialScopes)));
+}
+
+#[test]
+fn test_accredit_issuer_sub_day_validity_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Short Validity Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+
+    // 86 399 seconds = one second less than a day.
+    let result = client.try_accredit_issuer(&admin, &issuer, &86_399u64);
+    assert_eq!(result, Err(Ok(AuditError::InvalidValidityPeriod)));
+}
+
+#[test]
+fn test_accredit_issuer_exactly_one_day_validity_accepted() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Min Validity Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    // Exactly 86 400 seconds must succeed.
+    client.accredit_issuer(&admin, &issuer, &86_400u64);
+    assert_eq!(
+        client.get_issuer_profile(&issuer).unwrap().status,
+        IssuerStatus::Accredited
+    );
+}
+
+#[test]
+fn test_schedule_review_sub_day_interval_rejected() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Bad Interval Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 86_400));
+
+    let result = client.try_schedule_issuer_review(&admin, &issuer, &3_600u64);
+    assert_eq!(result, Err(Ok(AuditError::InvalidReviewInterval)));
+}
+
+#[test]
+fn test_register_issuer_custom_review_interval_stored() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::Reforestation);
+    let name = String::from_str(&env, "Custom Interval Org");
+    let six_months: u64 = 180 * 86_400;
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &six_months);
+
+    let profile = client.get_issuer_profile(&issuer).unwrap();
+    assert_eq!(profile.review_interval_secs, six_months);
+}
+
+#[test]
+fn test_all_five_credential_scopes_accepted() {
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let name = String::from_str(&env, "All Scopes Org");
+
+    for (i, scope) in [
+        IssuerCredentialScope::CarbonOffset,
+        IssuerCredentialScope::Biodiversity,
+        IssuerCredentialScope::Reforestation,
+        IssuerCredentialScope::SoilCarbon,
+        IssuerCredentialScope::BlueCarbon,
+    ]
+    .iter()
+    .enumerate()
+    {
+        let issuer = Address::generate(&env);
+        let scopes = make_scopes(&env, *scope);
+        // Disambiguate names so duplicates are not flagged (addresses differ).
+        let _ = i;
+        client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+        let profile = client.get_issuer_profile(&issuer).unwrap();
+        assert_eq!(profile.credential_scopes.len(), 1);
+        assert_eq!(profile.credential_scopes.get(0).unwrap(), *scope);
+    }
+}
+
+#[test]
+fn test_historical_attribution_preserved_after_revocation() {
+    // Verifies the design contract: revoking an issuer does not modify audit
+    // entries already on-chain. The entry referencing the issuer's address
+    // is retrieved and matches the original actor.
+    let env = Env::default();
+    let (client, admin) = setup_issuer_env(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Historical Org");
+
+    client.register_issuer(&admin, &issuer, &name, &scopes, &0u64);
+    client.accredit_issuer(&admin, &issuer, &(365 * 86_400));
+
+    // Issuer approves a campaign while accredited.
+    let campaign_id = 500u64;
+    let notes = String::from_str(&env, "Approved while accredited");
+    client.log_approved(&campaign_id, &issuer, &notes);
+
+    // Now revoke the issuer.
+    client.revoke_issuer(&admin, &issuer);
+
+    // The audit entry still records the original actor address.
+    let trail = client.get_audit_trail(&campaign_id);
+    assert_eq!(trail.len(), 1);
+    assert_eq!(trail.get(0).unwrap().actor, issuer);
+
+    // But new claims are now blocked.
+    let result = client.try_assert_issuer_claim_eligible(&issuer);
+    assert_eq!(result, Err(Ok(AuditError::IssuerRevoked)));
+}
+
+#[test]
+fn test_unauthorized_caller_cannot_register_issuer() {
+    let env = Env::default();
+    let (client, _admin) = setup_issuer_env(&env);
+    let not_admin = Address::generate(&env);
+    let issuer = Address::generate(&env);
+    let scopes = make_scopes(&env, IssuerCredentialScope::CarbonOffset);
+    let name = String::from_str(&env, "Rogue Org");
+
+    // Disable auth mocking so the unsigned call fails.
+    env.set_auths(&[]);
+
+    let result = client.try_register_issuer(&not_admin, &issuer, &name, &scopes, &0u64);
+    assert!(result.is_err());
+    assert!(client.get_issuer_profile(&issuer).is_none());
+}
