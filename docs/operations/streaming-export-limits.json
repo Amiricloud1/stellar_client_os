@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "maxPageSize": 500,
+  "defaultPageSize": 200,
+  "maxExportDurationMs": 300000,
+  "accessRevalidationIntervalPages": 10,
+  "accessRevalidationIntervalMs": 30000,
+  "auditAction": "export.personal_data",
+  "requiredSnapshotFields": [
+    "snapshotLedgerSequence",
+    "snapshotCutoffIso",
+    "cursor"
+  ]
+}
