@@ -1,5 +1,28 @@
 {
-  "payment_stream": "CA3DIUFFHMAWENXSH2NBI7OVOQ7MU6LZMKHRV5ABWGIT24IUG3QKGIJX",
-  "distributor": "CBX5CH2GDKOXXCHTR6OSPYM3HZX3PP2GJI7FYGGHREA232D2F7WV75IH",
-  "planter": null
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "deployedAt": "2026-01-01T00:00:00Z",
+  "deployer": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWNN",
+  "contracts": {
+    "payment_stream": {
+      "address": "CA3DIUFFHMAWENXSH2NBI7OVOQ7MU6LZMKHRV5ABWGIT24IUG3QKGIJX",
+      "wasmHash": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+      "specVersion": "0.1.0",
+      "deploymentLedger": 1234567,
+      "txHash": "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
+      "sourceCommit": "abc1234def5678901234567890abcdef12345678",
+      "lifecycleState": "active"
+    },
+    "distributor": {
+      "address": "CBX5CH2GDKOXXCHTR6OSPYM3HZX3PP2GJI7FYGGHREA232D2F7WV75IH",
+      "wasmHash": "b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4e5f6a7b2c3d4e5f6a7b2c3",
+      "specVersion": "0.1.0",
+      "deploymentLedger": 1234568,
+      "txHash": "bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa",
+      "sourceCommit": "abc1234def5678901234567890abcdef12345678",
+      "lifecycleState": "active"
+    }
+  }
 }

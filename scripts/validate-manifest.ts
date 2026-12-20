@@ -2,16 +2,24 @@
  * scripts/validate-manifest.ts
  *
  * Validates one or more deployment manifest JSON files against the schema
- * described in docs/deployment-manifest.md.
+ * described in docs/deployment-manifest.md, and optionally validates a
+ * signed promotion record (testnet → mainnet) against both the source and
+ * target manifests.
  *
  * Usage:
  *   npx tsx scripts/validate-manifest.ts                    # validates all deployments/*.json
  *   npx tsx scripts/validate-manifest.ts deployments/mainnet.json
  *   pnpm validate-manifest
  *
+ *   # Validate a promotion record (issue #380):
+ *   npx tsx scripts/validate-manifest.ts --promote promotion.json
+ *   npx tsx scripts/validate-manifest.ts --promote promotion.json \
+ *       --source deployments/testnet.json \
+ *       --target deployments/mainnet.json
+ *
  * Exit codes:
- *   0 – all manifests valid
- *   1 – one or more manifests invalid or file not found
+ *   0 – all manifests / promotion record valid
+ *   1 – one or more manifests invalid, file not found, or promotion rejected
  *
  * Registry fields
  * ---------------
@@ -434,6 +442,280 @@ export function validateManifest(
 }
 
 // ---------------------------------------------------------------------------
+// Promotion record validation (issue #380)
+// ---------------------------------------------------------------------------
+
+/**
+ * Shape of a contract entry inside a promotion record (mirrors
+ * `PromotionContractEntry` from `../packages/sdk/src/promotion.ts`).
+ */
+interface PromotionEntry {
+  contractId: string;
+  wasmHash: string;
+  specVersion: string;
+  deploymentLedger: number;
+  txHash: string;
+}
+
+interface PromotionStatementShape {
+  schemaVersion: number;
+  sourceNetwork: string;
+  targetNetwork: string;
+  sourceCommit: string;
+  deployerPublicKey: string;
+  promotedAt: string;
+  sourceContracts: Record<string, unknown>;
+  targetContracts: Record<string, unknown>;
+  note?: string;
+}
+
+interface SignedPromotionRecordShape {
+  schemaVersion: number;
+  algorithm: string;
+  keyId: string;
+  signer: string;
+  signedAt: string;
+  statementSha256: string;
+  signature: string;
+  statement: PromotionStatementShape;
+}
+
+export interface PromotionValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+/**
+ * Validate a parsed promotion record object against its own internal
+ * consistency and (optionally) against the source and target deployment
+ * manifests.
+ *
+ * Rules enforced:
+ *  1. schemaVersion === 1
+ *  2. sourceNetwork === "testnet", targetNetwork === "mainnet"
+ *  3. sourceCommit is a 40-char hex SHA (stale-build guard)
+ *  4. deployerPublicKey is a valid G… Stellar account address
+ *  5. Every contract in sourceContracts appears in targetContracts
+ *  6. wasmHash matches between source and target entries for each contract
+ *  7. No contract in targetContracts is absent from sourceContracts
+ *  8. When sourceManifest is provided: each sourceContracts entry agrees with
+ *     the manifest (address / wasmHash / specVersion)
+ *  9. When targetManifest is provided: each targetContracts entry agrees with
+ *     the manifest (address / wasmHash / specVersion)
+ */
+export function validatePromotionManifest(
+  record: unknown,
+  options: {
+    sourceManifest?: DeploymentManifest;
+    targetManifest?: DeploymentManifest;
+  } = {}
+): PromotionValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    return { valid: false, errors: ["Promotion record must be a JSON object"], warnings };
+  }
+
+  const r = record as Record<string, unknown>;
+
+  // ── schemaVersion ──────────────────────────────────────────────────────────
+  if (r["schemaVersion"] !== 1) {
+    errors.push(`schemaVersion must be 1, got '${String(r["schemaVersion"])}'`);
+  }
+
+  // ── algorithm (informational, warn if unexpected) ──────────────────────────
+  if (r["algorithm"] !== "ed25519") {
+    warnings.push(`Expected algorithm 'ed25519', got '${String(r["algorithm"])}'`);
+  }
+
+  // ── signer / keyId ─────────────────────────────────────────────────────────
+  if (!r["signer"] || typeof r["signer"] !== "string" || (r["signer"] as string).trim() === "") {
+    errors.push("signer must be a non-empty string");
+  }
+  if (!r["keyId"] || typeof r["keyId"] !== "string" || (r["keyId"] as string).trim() === "") {
+    errors.push("keyId must be a non-empty string");
+  }
+
+  // ── statement ──────────────────────────────────────────────────────────────
+  if (!r["statement"] || typeof r["statement"] !== "object" || Array.isArray(r["statement"])) {
+    errors.push("statement must be a non-null object");
+    return { valid: errors.length === 0, errors, warnings };
+  }
+
+  const s = r["statement"] as Record<string, unknown>;
+
+  // ── network direction ──────────────────────────────────────────────────────
+  if (s["sourceNetwork"] !== "testnet") {
+    errors.push(
+      `statement.sourceNetwork must be "testnet", got '${String(s["sourceNetwork"])}'`
+    );
+  }
+  if (s["targetNetwork"] !== "mainnet") {
+    errors.push(
+      `statement.targetNetwork must be "mainnet", got '${String(s["targetNetwork"])}'`
+    );
+  }
+
+  // ── sourceCommit (stale-build guard) ───────────────────────────────────────
+  if (
+    !s["sourceCommit"] ||
+    typeof s["sourceCommit"] !== "string" ||
+    !HEX40_RE.test(s["sourceCommit"] as string)
+  ) {
+    errors.push(
+      "statement.sourceCommit must be a 40-character lowercase hex git SHA — " +
+        "cannot verify build provenance without a source commit"
+    );
+  }
+
+  // ── deployerPublicKey ──────────────────────────────────────────────────────
+  if (
+    !s["deployerPublicKey"] ||
+    typeof s["deployerPublicKey"] !== "string" ||
+    !ACCOUNT_RE.test(s["deployerPublicKey"] as string)
+  ) {
+    errors.push(
+      `statement.deployerPublicKey must be a Stellar public key (G…), got '${String(s["deployerPublicKey"])}'`
+    );
+  }
+
+  // ── promotedAt ─────────────────────────────────────────────────────────────
+  if (
+    !s["promotedAt"] ||
+    typeof s["promotedAt"] !== "string" ||
+    !ISO8601_RE.test(s["promotedAt"] as string)
+  ) {
+    errors.push(
+      `statement.promotedAt must be an ISO-8601 UTC timestamp, got '${String(s["promotedAt"])}'`
+    );
+  }
+
+  // ── contract sets ──────────────────────────────────────────────────────────
+  const srcContracts = s["sourceContracts"];
+  const tgtContracts = s["targetContracts"];
+
+  if (!srcContracts || typeof srcContracts !== "object" || Array.isArray(srcContracts)) {
+    errors.push("statement.sourceContracts must be a non-null object");
+    return { valid: errors.length === 0, errors, warnings };
+  }
+  if (!tgtContracts || typeof tgtContracts !== "object" || Array.isArray(tgtContracts)) {
+    errors.push("statement.targetContracts must be a non-null object");
+    return { valid: errors.length === 0, errors, warnings };
+  }
+
+  const src = srcContracts as Record<string, unknown>;
+  const tgt = tgtContracts as Record<string, unknown>;
+
+  if (Object.keys(src).length === 0) {
+    errors.push("statement.sourceContracts is empty — nothing to promote");
+  }
+
+  // ── completeness: every source contract must be in target ──────────────────
+  for (const name of Object.keys(src)) {
+    if (!tgt[name]) {
+      errors.push(
+        `Contract '${name}' is in sourceContracts but missing from targetContracts`
+      );
+      continue;
+    }
+
+    const srcEntry = src[name] as Record<string, unknown>;
+    const tgtEntry = tgt[name] as Record<string, unknown>;
+
+    // wasmHash must match
+    if (srcEntry["wasmHash"] !== tgtEntry["wasmHash"]) {
+      errors.push(
+        `contracts.${name}: wasmHash mismatch — ` +
+          `source="${String(srcEntry["wasmHash"])}" ` +
+          `target="${String(tgtEntry["wasmHash"])}". ` +
+          `Rebuild the mainnet deployment from the same source commit.`
+      );
+    }
+
+    // specVersion should match (warn only — mainnet may legitimately bump patch)
+    if (srcEntry["specVersion"] !== tgtEntry["specVersion"]) {
+      warnings.push(
+        `contracts.${name}: specVersion differs — ` +
+          `source="${String(srcEntry["specVersion"])}" ` +
+          `target="${String(tgtEntry["specVersion"])}"`
+      );
+    }
+  }
+
+  // ── target must not have extra contracts not in source ────────────────────
+  for (const name of Object.keys(tgt)) {
+    if (!src[name]) {
+      errors.push(
+        `Contract '${name}' is in targetContracts but missing from sourceContracts`
+      );
+    }
+  }
+
+  // ── cross-reference with source manifest (if provided) ────────────────────
+  if (options.sourceManifest) {
+    const mContracts = options.sourceManifest.contracts ?? {};
+    for (const name of Object.keys(src)) {
+      const entry = src[name] as Record<string, unknown>;
+      const mEntry = mContracts[name];
+      if (!mEntry) {
+        errors.push(
+          `sourceContracts.${name}: not found in source manifest (deployments/testnet.json)`
+        );
+        continue;
+      }
+      const mAddress = mEntry.address ?? mEntry.contractId;
+      const mWasmHash = mEntry.wasmHash;
+      if (entry["contractId"] !== mAddress) {
+        errors.push(
+          `sourceContracts.${name}.contractId '${String(entry["contractId"])}' ` +
+            `does not match manifest address '${String(mAddress)}'`
+        );
+      }
+      if (entry["wasmHash"] !== mWasmHash) {
+        errors.push(
+          `sourceContracts.${name}.wasmHash '${String(entry["wasmHash"])}' ` +
+            `does not match manifest wasmHash '${String(mWasmHash)}'`
+        );
+      }
+    }
+  }
+
+  // ── cross-reference with target manifest (if provided) ────────────────────
+  if (options.targetManifest) {
+    const mContracts = options.targetManifest.contracts ?? {};
+    for (const name of Object.keys(tgt)) {
+      const entry = tgt[name] as Record<string, unknown>;
+      const mEntry = mContracts[name];
+      if (!mEntry) {
+        warnings.push(
+          `targetContracts.${name}: not yet in target manifest (deployments/mainnet.json) — ` +
+            `update the manifest after deployment`
+        );
+        continue;
+      }
+      const mAddress = mEntry.address ?? mEntry.contractId;
+      const mWasmHash = mEntry.wasmHash;
+      if (entry["contractId"] !== mAddress) {
+        errors.push(
+          `targetContracts.${name}.contractId '${String(entry["contractId"])}' ` +
+            `does not match manifest address '${String(mAddress)}'`
+        );
+      }
+      if (entry["wasmHash"] !== mWasmHash) {
+        errors.push(
+          `targetContracts.${name}.wasmHash '${String(entry["wasmHash"])}' ` +
+            `does not match manifest wasmHash '${String(mWasmHash)}'`
+        );
+      }
+    }
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+// ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
 
@@ -457,6 +739,90 @@ function resolveTargetPaths(args: string[], rootDir: string): string[] {
 
 export function run(args: string[] = process.argv.slice(2)): { exitCode: number; message: string } {
   const rootDir = path.resolve(__dirname, "..");
+
+  // ── Promotion mode: --promote <record.json> [--source <src.json>] [--target <tgt.json>]
+  const promoteIdx = args.indexOf("--promote");
+  if (promoteIdx !== -1) {
+    const recordPath = args[promoteIdx + 1];
+    if (!recordPath || recordPath.startsWith("--")) {
+      return {
+        exitCode: 1,
+        message: "Usage: validate-manifest.ts --promote <promotion-record.json>",
+      };
+    }
+
+    // Resolve optional --source and --target overrides.
+    const sourceIdx = args.indexOf("--source");
+    const targetIdx = args.indexOf("--target");
+    const sourcePath =
+      sourceIdx !== -1 && args[sourceIdx + 1]
+        ? path.resolve(args[sourceIdx + 1])
+        : path.join(rootDir, "deployments", "testnet.json");
+    const targetPath =
+      targetIdx !== -1 && args[targetIdx + 1]
+        ? path.resolve(args[targetIdx + 1])
+        : path.join(rootDir, "deployments", "mainnet.json");
+
+    const resolvedRecord = path.resolve(recordPath);
+    if (!fs.existsSync(resolvedRecord)) {
+      return { exitCode: 1, message: `Promotion record not found: ${resolvedRecord}` };
+    }
+
+    let rawRecord: unknown;
+    try {
+      rawRecord = JSON.parse(fs.readFileSync(resolvedRecord, "utf8"));
+    } catch (err: any) {
+      return { exitCode: 1, message: `JSON parse error in ${recordPath}: ${err.message}` };
+    }
+
+    // Load source / target manifests for cross-reference (best-effort).
+    let sourceManifest: DeploymentManifest | undefined;
+    let targetManifest: DeploymentManifest | undefined;
+
+    if (fs.existsSync(sourcePath)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(sourcePath, "utf8")) as Record<string, unknown>;
+        // Only use as reference if it is in the full manifest format.
+        if (raw["contracts"] && typeof raw["contracts"] === "object") {
+          sourceManifest = raw as unknown as DeploymentManifest;
+        }
+      } catch {
+        // non-fatal — promotion validation continues without manifest cross-reference
+      }
+    }
+    if (fs.existsSync(targetPath)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(targetPath, "utf8")) as Record<string, unknown>;
+        if (raw["contracts"] && typeof raw["contracts"] === "object") {
+          targetManifest = raw as unknown as DeploymentManifest;
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+
+    const result = validatePromotionManifest(rawRecord, { sourceManifest, targetManifest });
+
+    for (const warning of result.warnings) {
+      console.warn(`  [warn] ${warning}`);
+    }
+
+    if (result.valid) {
+      console.log(`✓ Promotion record ${path.basename(resolvedRecord)} is valid`);
+      return { exitCode: 0, message: `Promotion record valid.` };
+    }
+
+    console.error(`✗ Promotion record ${path.basename(resolvedRecord)} failed validation:`);
+    for (const err of result.errors) {
+      console.error(`  - ${err}`);
+    }
+    return {
+      exitCode: 1,
+      message: `Promotion record invalid (${result.errors.length} error(s)).`,
+    };
+  }
+
+  // ── Normal manifest validation mode ───────────────────────────────────────
   const targets = resolveTargetPaths(args, rootDir);
 
   if (targets.length === 0) {

@@ -1,6 +1,6 @@
 # Deployment Manifest Schema
 
-The deployment manifest (`deployments/manifest.json`) is the **authoritative record** of every contract deployment to a Stellar network. It is validated automatically on every CI run and must be kept up to date after each deploy.
+The deployment manifest (`deployments/<network>.json`) is the **authoritative record** of every contract deployment to a Stellar network. It is validated automatically on every CI run and must be kept up to date after each deploy.
 
 ---
 
@@ -10,8 +10,9 @@ The manifest provides:
 
 - A **human- and machine-readable** record of what was deployed, to which network, from which source.
 - A ground truth for **address validation**: the SDK, scripts, and tests all derive contract addresses from this file.
-- A **chain identity anchor**: the `wasmHash` and `ledger` fields tie the running contract to a specific on-chain state.
+- A **chain identity anchor**: the `wasmHash` and `deploymentLedger` fields tie the running contract to a specific on-chain state.
 - An **audit trail** for the mainnet deployment approval checklist (`docs/mainnet-deployment-checklist.md`).
+- The **source of truth** for the promotion pipeline: `scripts/validate-manifest.ts --promote` cross-references promotion records against both the testnet and mainnet manifests.
 
 ---
 
@@ -162,7 +163,7 @@ These rules are checked by `scripts/validate-manifest.ts` (run as part of CI).
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "deployedAt": "2026-01-01T00:00:00Z",
-  "deployer": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN",
+  "deployer": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWNN",
   "contracts": {
     "payment_stream": {
       "contractId": "CA3DIUFFHMAWENXSH2NBI7OVOQ7MU6LZMKHRV5ABWGIT24IUG3QKGIJX",
@@ -235,3 +236,144 @@ Re-run the deploy step for the upgraded contract and update `wasmHash`, `version
 ## CI Integration
 
 The workflow `docs-validate.yml` runs `scripts/validate-manifest.ts --check` on every push and pull request that touches `deployments/`. See [`Automated coverage`](./mainnet-deployment-checklist.md) for details.
+
+---
+
+## Network-Aware Data Access Boundary (issue #379)
+
+Every chain-derived value stored in or read from the deployment system is **always co-located with its network identity**. This prevents identical contract addresses or transaction hashes on different networks from being confused or matched against each other.
+
+### How it works
+
+The `DeploymentRegistry` stores records under a composite key:
+
+```
+<environment>:<network>:<address>
+```
+
+For example:
+
+```
+default:testnet:CA3DIUFFHMAWENXSH2NBI7OVOQ7MU6LZMKHRV5ABWGIT24IUG3QKGIJX
+default:mainnet:CA3DIUFFHMAWENXSH2NBI7OVOQ7MU6LZMKHRV5ABWGIT24IUG3QKGIJX
+```
+
+These are two entirely separate records even though the address string is identical. `getDeployment('default', 'testnet', addr)` will never return the mainnet record and vice versa.
+
+### `NetworkScopedRef`
+
+The `NetworkScopedRef` type (exported from `@fundable/sdk`) is the primitive that travels across API boundaries:
+
+```ts
+interface NetworkScopedRef {
+  network: string;
+  value: string; // contract address C…, tx hash 64-hex, etc.
+}
+```
+
+No consumer of `DeploymentRegistry` can receive a chain-derived value without also receiving its network. The `DeploymentRecord` type carries `network`, `wasmHash`, and `txHash` as required fields, so they are always present together.
+
+### `listByNetwork()`
+
+Use `registry.listByNetwork('testnet')` to retrieve all contracts deployed on testnet. The registry double-checks that every returned record's `network` field matches the query, so a buggy store implementation cannot silently mix records from different networks.
+
+### Required fields added to `DeploymentRecord`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `wasmHash` | `string` (64 hex) | SHA-256 of the installed WASM binary — ties a record to a specific build artifact |
+| `txHash` | `string` (64 hex) | Transaction hash of the deployment — network-scoped (same string on testnet and mainnet refers to different transactions) |
+| `sourceCommit` | `string` (40 hex) | Optional git commit SHA of the source that produced the WASM |
+
+---
+
+## Deployment Manifest Promotion Pipeline (issue #380)
+
+Promoting a testnet deployment to mainnet is done through a **signed promotion record** rather than by hand-editing contract IDs. This guarantees that the WASM binary reviewed on testnet is exactly the binary running on mainnet, and that the deployer's identity is cryptographically bound to the artifact set.
+
+### Promotion record schema
+
+A promotion record (a `SignedPromotionRecord`) contains:
+
+| Field | Description |
+|-------|-------------|
+| `schemaVersion` | Always `1` |
+| `algorithm` | Always `"ed25519"` |
+| `keyId` | Fingerprint of the signing key |
+| `signer` | Human/CI identity of the operator |
+| `signedAt` | ISO-8601 timestamp |
+| `statementSha256` | SHA-256 of the canonicalized statement (tamper evidence) |
+| `signature` | Base64-encoded Ed25519 signature |
+| `statement` | The embedded `PromotionStatement` |
+
+The embedded `PromotionStatement` contains:
+
+| Field | Description |
+|-------|-------------|
+| `sourceNetwork` | Must be `"testnet"` |
+| `targetNetwork` | Must be `"mainnet"` |
+| `sourceCommit` | 40-char git SHA of the source (required — stale-build guard) |
+| `deployerPublicKey` | Stellar G… address of the authorising operator |
+| `sourceContracts` | Map of contract name → testnet deployment metadata |
+| `targetContracts` | Map of contract name → mainnet deployment metadata |
+| `promotedAt` | ISO-8601 timestamp |
+
+### Creating a promotion record
+
+```ts
+import { signPromotionRecord } from '@fundable/sdk';
+
+const record = signPromotionRecord(statement, {
+  privateKeyPem: process.env.PROMOTION_KEY_PEM,
+  signer: 'ci-release-bot',
+});
+
+fs.writeFileSync('promotion.json', JSON.stringify(record, null, 2));
+```
+
+### Verifying a promotion record
+
+```ts
+import { verifyPromotionRecord } from '@fundable/sdk';
+
+const result = verifyPromotionRecord(record, {
+  trustedSigners: [{ keyId: '...', publicKeyPem: '...' }],
+});
+
+if (!result.ok) {
+  console.error(`Promotion rejected: ${result.code} — ${result.message}`);
+  process.exit(1);
+}
+```
+
+### CI validation
+
+Run the promotion gate in CI before any mainnet deployment:
+
+```bash
+# Validate the promotion record against both manifests
+npx tsx scripts/validate-manifest.ts --promote promotion.json
+
+# Or specify manifest paths explicitly:
+npx tsx scripts/validate-manifest.ts --promote promotion.json \
+    --source deployments/testnet.json \
+    --target deployments/mainnet.json
+```
+
+The validator rejects:
+
+- **Mismatched WASM hashes**: `wasmHash` in `sourceContracts` and `targetContracts` must be identical for every contract.
+- **Stale builds**: `sourceCommit` must be a valid 40-char hex git SHA.
+- **Incomplete contract sets**: every contract in `sourceContracts` must appear in `targetContracts` and vice versa.
+- **Wrong network direction**: only `testnet → mainnet` is permitted.
+- **Manifest disagreement**: if the testnet or mainnet manifest is present, each entry's `contractId` and `wasmHash` must match.
+
+### Rules enforced by `verifyPromotionRecord`
+
+1. The statement is structurally valid (all required fields present and correctly typed).
+2. The signing key is in the caller-supplied `trustedSigners` list.
+3. The Ed25519 signature is cryptographically valid over the domain-separated canonicalized statement.
+4. The embedded `statementSha256` matches the recomputed digest (tamper evidence).
+5. All business rules above pass.
+
+The function returns a discriminated union (`{ ok: true, ... } | { ok: false, code, message, ... }`) so callers never need try/catch.

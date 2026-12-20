@@ -1,6 +1,30 @@
 import { Address } from '@stellar/stellar-sdk';
 
 /**
+ * A network-scoped identity that explicitly binds a chain-derived value
+ * (contract address or transaction hash) to the network it belongs to.
+ *
+ * This type is the core primitive for issue #379: every piece of chain data
+ * carried out of the registry must travel with its network identity so that
+ * identical contract addresses or transaction hashes on different networks
+ * can never be confused or matched against each other.
+ *
+ * @example
+ * ```ts
+ * const ref: NetworkScopedRef = {
+ *   network: 'testnet',
+ *   value: 'CA3DIUFFHMAWENXSH2NBI7OVOQ7MU6LZMKHRV5ABWGIT24IUG3QKGIJX',
+ * };
+ * ```
+ */
+export interface NetworkScopedRef {
+  /** Stellar network identifier (e.g. `'testnet'`, `'mainnet'`). */
+  network: string;
+  /** The chain-derived value (contract address C…, tx hash 64-hex, etc.). */
+  value: string;
+}
+
+/**
  * Lifecycle states a deployment record may be in.
  *
  * - `pending`     – deployment transaction submitted but not yet confirmed.
@@ -39,11 +63,23 @@ const ALLOWED_TRANSITIONS: Readonly<
 
 /**
  * A validated contract deployment record.
+ *
+ * Every chain-derived value (`address`, `wasmHash`, `txHash`) is permanently
+ * coupled to `network` inside this record. No query or read path in
+ * {@link DeploymentRegistry} can return one of these values without also
+ * returning the `network` it belongs to, satisfying the network-aware data
+ * access boundary required by issue #379.
  */
 export interface DeploymentRecord {
   /** Logical environment name, e.g. `testnet`, `mainnet`, `staging`. */
   environment: string;
-  /** Stellar network identifier, e.g. `testnet`, `mainnet`, or a passphrase. */
+  /**
+   * Stellar network identifier (e.g. `'testnet'`, `'mainnet'`).
+   *
+   * This field is mandatory and is part of the composite record key
+   * `environment:network:address`, so records for the same contract address
+   * deployed on different networks are stored and retrieved independently.
+   */
   network: string;
   /** Contract address (C...). */
   address: string;
@@ -53,6 +89,23 @@ export interface DeploymentRecord {
   specVersion: string;
   /** Current lifecycle state. */
   state: DeploymentLifecycleState;
+  /**
+   * SHA-256 hex hash (64 lowercase hex chars) of the WASM binary installed
+   * on-chain. Binds the record to a specific build artifact.
+   */
+  wasmHash: string;
+  /**
+   * Transaction hash (64 lowercase hex chars) of the deployment transaction.
+   * Scoped to `network`: the same 64-character string on testnet and mainnet
+   * refers to entirely different on-chain events.
+   */
+  txHash: string;
+  /**
+   * Full 40-character git commit SHA of the source used to build the WASM.
+   * Optional but strongly recommended for production deployments so stale
+   * builds can be detected during promotion.
+   */
+  sourceCommit?: string;
   /** Optional free-form metadata. */
   metadata?: Record<string, unknown>;
   /** ISO timestamp of when the record was created. */
@@ -71,6 +124,12 @@ export interface DeploymentRecordInput {
   ledger: number;
   specVersion: string;
   state?: DeploymentLifecycleState;
+  /** SHA-256 hex hash of the installed WASM binary (64 lowercase hex chars). */
+  wasmHash: string;
+  /** Transaction hash of the deployment transaction (64 lowercase hex chars). */
+  txHash: string;
+  /** Full 40-character git commit SHA of the WASM source (optional). */
+  sourceCommit?: string;
   metadata?: Record<string, unknown>;
 }
 
@@ -80,11 +139,25 @@ export interface DeploymentRecordInput {
  * Implementations may be in-memory, backed by a database, or remote.
  * All methods may throw to signal transient failures; the registry will
  * surface these via {@link DeploymentRegistryError} with `retryable: true`.
+ *
+ * Every read method returns full {@link DeploymentRecord} objects, so the
+ * `network` field is always co-located with every chain-derived value —
+ * callers cannot receive an address or hash without also receiving its
+ * network identity (issue #379).
  */
 export interface DeploymentStore {
   get(key: string): Promise<DeploymentRecord | undefined>;
   put(key: string, record: DeploymentRecord): Promise<void>;
   listByEnvironment(environment: string): Promise<DeploymentRecord[]>;
+  /**
+   * Return every record stored for the given network, across all environments.
+   *
+   * This method exists so the registry can answer network-scoped queries
+   * without scanning across networks. An implementation that co-mingles
+   * records from different networks would violate the network isolation
+   * invariant; every record returned must have `record.network === network`.
+   */
+  listByNetwork(network: string): Promise<DeploymentRecord[]>;
 }
 
 /**
@@ -158,6 +231,16 @@ export class InMemoryDeploymentStore implements DeploymentStore {
     }
     return out;
   }
+
+  async listByNetwork(network: string): Promise<DeploymentRecord[]> {
+    const out: DeploymentRecord[] = [];
+    for (const record of this.records.values()) {
+      if (record.network === network) {
+        out.push(record);
+      }
+    }
+    return out;
+  }
 }
 
 export interface DeploymentRegistryOptions {
@@ -166,6 +249,8 @@ export interface DeploymentRegistryOptions {
 }
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const HEX64_RE = /^[0-9a-f]{64}$/;
+const HEX40_RE = /^[0-9a-f]{40}$/;
 
 function recordKey(environment: string, network: string, address: string): string {
   return `${environment}:${network}:${address}`;
@@ -222,6 +307,26 @@ function validateInput(input: DeploymentRecordInput): void {
       'invalid_record',
       `specVersion must be a semantic version, got ${String(input.specVersion)}`,
     );
+  }
+  if (!isNonEmptyString(input.wasmHash) || !HEX64_RE.test(input.wasmHash)) {
+    throw new DeploymentRegistryError(
+      'invalid_record',
+      `wasmHash must be 64 lowercase hex characters, got ${String(input.wasmHash)}`,
+    );
+  }
+  if (!isNonEmptyString(input.txHash) || !HEX64_RE.test(input.txHash)) {
+    throw new DeploymentRegistryError(
+      'invalid_record',
+      `txHash must be 64 lowercase hex characters, got ${String(input.txHash)}`,
+    );
+  }
+  if (input.sourceCommit !== undefined) {
+    if (typeof input.sourceCommit !== 'string' || !HEX40_RE.test(input.sourceCommit)) {
+      throw new DeploymentRegistryError(
+        'invalid_record',
+        `sourceCommit must be a 40-character lowercase hex git SHA, got ${String(input.sourceCommit)}`,
+      );
+    }
   }
   if (input.state !== undefined && !LIFECYCLE_STATES.has(input.state)) {
     throw new DeploymentRegistryError(
@@ -313,6 +418,9 @@ export class DeploymentRegistry {
       ledger: input.ledger,
       specVersion: input.specVersion,
       state,
+      wasmHash: input.wasmHash,
+      txHash: input.txHash,
+      sourceCommit: input.sourceCommit,
       metadata: input.metadata,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -383,6 +491,47 @@ export class DeploymentRegistry {
     }
     for (const record of records) {
       validateStoredRecord(record);
+    }
+    return records;
+  }
+
+  /**
+   * List all deployment records for a network, across all environments.
+   *
+   * This is the primary network-scoped read path (issue #379). Callers
+   * wanting all contracts on a given network use this method rather than
+   * fetching by environment and filtering client-side, which would risk
+   * accidentally mixing records from different networks.
+   *
+   * Every returned record is guaranteed to have `record.network === network`
+   * (enforced by {@link validateStoredRecord}).
+   */
+  async listByNetwork(network: string): Promise<DeploymentRecord[]> {
+    if (!isNonEmptyString(network)) {
+      throw new DeploymentRegistryError(
+        'invalid_record',
+        'network must be a non-empty string',
+      );
+    }
+    let records: DeploymentRecord[];
+    try {
+      records = await this.store.listByNetwork(network);
+    } catch (err) {
+      throw new DeploymentRegistryError(
+        'storage_failure',
+        `failed to list deployment records by network: ${errorMessage(err)}`,
+        { retryable: true, cause: err },
+      );
+    }
+    for (const record of records) {
+      validateStoredRecord(record);
+      // Double-check the store implementation honoured the network filter.
+      if (record.network !== network) {
+        throw new DeploymentRegistryError(
+          'invalid_record',
+          `store returned record with network '${record.network}' for query network '${network}'`,
+        );
+      }
     }
     return records;
   }

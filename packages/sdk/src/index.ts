@@ -63,6 +63,7 @@ export {
   DeploymentRegistryError,
   isDeploymentRegistryError,
   DEFAULT_DEPLOYMENT_REGISTRY_OPTIONS,
+  type NetworkScopedRef,
   type DeploymentRecord,
   type DeploymentLifecycleState,
   type DeploymentRegistryOptions,
@@ -258,6 +259,24 @@ export {
   type SignReleaseProvenanceOptions,
 } from "./provenance.js";
 
+// Export deployment promotion pipeline (issue #380)
+export {
+  PROMOTION_SCHEMA_VERSION,
+  PROMOTION_SIGNATURE_DOMAIN,
+  PromotionError,
+  isPromotionError,
+  validatePromotionStatement,
+  validatePromotionRecord,
+  signPromotionRecord,
+  verifyPromotionRecord,
+  type PromotionContractEntry,
+  type PromotionStatement,
+  type SignedPromotionRecord,
+  type SignPromotionRecordOptions,
+  type PromotionErrorCode,
+  type PromotionVerificationResult,
+  type PromotionVerificationPolicy,
+} from "./promotion.js";
 // Export tax reporting utilities (issue #792)
 export * from "./tax.js";
 
