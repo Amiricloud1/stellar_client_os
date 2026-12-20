@@ -217,3 +217,190 @@ decimal string in metric tonnes (or `null` when unavailable). A single update
 can emit multiple events.
 Each event ID is `{campaignId}:impact:{milestone}`. Repeated saves and later
 decreases and increases do not emit a threshold again for the same campaign.
+
+---
+
+## 🔐 Destination Ownership Verification (issue #385)
+
+The platform verifies that subscribers control the endpoint they register
+before delivering any events. Without this check a malicious actor could
+register a third-party URL as a destination and use the platform to attack it.
+
+### Registration flow
+
+1. When you call `POST /api/webhooks/subscriptions` the response includes the
+   subscription record with `ownershipVerification.verificationStatus = "pending"`.
+   No events are delivered until ownership is confirmed.
+2. An ownership challenge is issued automatically. For `http_challenge` (the
+   default) the platform will POST the challenge token to your endpoint. For
+   `dns_txt` you receive instructions for a TXT record to publish.
+3. Complete verification by calling the verify endpoint (see below). Once the
+   challenge passes, `verificationStatus` transitions to `"verified"` and
+   event delivery begins.
+
+### Verification endpoints
+
+#### Check verification status
+```
+GET /api/webhooks/subscriptions/{id}/verification-status?accountId={accountId}
+```
+Returns the current challenge state without exposing the token:
+```json
+{
+  "subscriptionId": "sub_abc123",
+  "verificationStatus": "pending",
+  "currentChallenge": {
+    "id": "chg_deadbeef",
+    "method": "http_challenge",
+    "status": "pending",
+    "issuedAt": "2026-12-18T10:00:00.000Z",
+    "expiresAt": "2026-12-18T10:10:00.000Z",
+    "resolvedAt": null,
+    "attemptCount": 1
+  },
+  "lastVerifiedAt": null,
+  "nextRevalidationAt": null
+}
+```
+
+#### Complete an HTTP challenge
+```
+POST /api/webhooks/subscriptions/{id}/verify
+```
+Your endpoint receives a `POST` from the platform with the header
+`X-Webhook-Ownership-Challenge: <token>` and the JSON body
+`{ "challenge": "<token>" }`. Your handler must respond `2xx` and echo the
+token back in the response body as `{ "challenge": "<token>" }`.
+
+You then call the verify endpoint yourself, passing the token:
+```json
+{
+  "accountId": "your_account_id",
+  "method": "http_challenge",
+  "token": "<the_token_your_endpoint_received>"
+}
+```
+
+On success (`200`) the subscription is `"verified"` and delivery begins.
+
+| Status | Meaning |
+|--------|---------|
+| 200 | Verified — delivery will start |
+| 409 | Challenge expired — wait for a new challenge to be issued |
+| 410 | Attempt limit reached — use `/reactivate` |
+| 422 | Token mismatch — check that your handler echoes the exact token |
+
+#### Complete a DNS TXT challenge
+```
+POST /api/webhooks/subscriptions/{id}/verify
+```
+```json
+{
+  "accountId": "your_account_id",
+  "method": "dns_txt"
+}
+```
+When using `dns_txt` the `GET /verification-status` response includes a
+`dnsChallengeInstructions` object:
+```json
+{
+  "dnsChallengeInstructions": {
+    "recordName": "_webhook-verify.your-domain.com",
+    "recordValue": "<64-char hex token>"
+  }
+}
+```
+Publish a TXT record at `recordName` with the exact value shown. DNS
+propagation can take a few minutes; call the verify endpoint once your record
+is live.
+
+#### Re-activate a disabled subscription
+If a subscription reaches `"failed"` or `"expired"` state (all challenge
+attempts exhausted), use the reactivate endpoint to issue a fresh challenge
+sequence without losing delivery history:
+```
+POST /api/webhooks/subscriptions/{id}/reactivate
+```
+```json
+{
+  "accountId": "your_account_id",
+  "method": "http_challenge"
+}
+```
+The subscription returns to `"pending"` with a fresh challenge. All previous
+dead-letter queue entries and audit records are preserved.
+
+### Challenge specifications
+
+| Property | Value |
+|----------|-------|
+| Token entropy | 32 bytes (64 hex characters) |
+| Challenge window | 10 minutes |
+| Max attempts before disable | 3 |
+| Comparison | Constant-time (`timingSafeEqual`) |
+| Replay protection | Token is single-use; a new token is generated on every re-issue |
+
+### Periodic revalidation
+
+Verified subscriptions are periodically re-challenged to detect ownership
+changes (DNS reassignment, CDN reconfiguration, sold domain). The default
+revalidation interval is **30 days**.
+
+When revalidation is due the platform issues a fresh challenge automatically.
+For `http_challenge` subscriptions this happens inline — if your endpoint is
+still live and responds correctly, delivery continues without interruption. For
+`dns_txt` subscriptions the challenge is set to `"pending"` and you receive a
+new TXT record to publish; delivery is suspended until you complete it.
+
+If the automatic re-challenge fails (endpoint unreachable, wrong response, DNS
+record missing) the subscription transitions to `"failed"` and delivery stops.
+Use `POST /reactivate` to restart the verification flow.
+
+### Subscription lifecycle diagram
+
+```
+            POST /subscriptions
+                   │
+                   ▼
+             [pending] ──── challenge issued
+                   │
+     ┌─────────────┴──────────────┐
+     │ verify succeeds            │ verify fails / expires
+     ▼                            ▼
+ [verified] ──── delivery      [failed / expired]
+     │           allowed             │
+     │ periodic                      │ POST /reactivate
+     │ revalidation              [pending] ──▶ retry
+     ▼
+ [pending] ──── re-challenge
+```
+
+### Schema additions
+
+`WebhookSubscription` gains an optional `ownershipVerification` field:
+
+```typescript
+interface WebhookSubscription {
+  // ... existing fields ...
+  ownershipVerification?: {
+    verificationStatus: "pending" | "verified" | "failed" | "expired";
+    currentChallenge: {
+      id: string;
+      method: "http_challenge" | "dns_txt";
+      status: "pending" | "verified" | "failed" | "expired";
+      issuedAt: string;      // ISO 8601
+      expiresAt: string;     // ISO 8601
+      resolvedAt: string | null;
+      attemptCount: number;
+      // token is NEVER returned via the API
+    } | null;
+    lastVerifiedAt: string | null;   // ISO 8601
+    nextRevalidationAt: string | null; // ISO 8601
+  };
+}
+```
+
+Existing subscription records without this field are treated as `"pending"`.
+They will be challenged on first access and delivery remains blocked until they
+complete verification, preserving the existing authorization, privacy, and
+accounting invariants.
