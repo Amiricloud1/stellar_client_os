@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0.0",
+  "layers": [
+    {
+      "package": "contracts/*",
+      "layer": "protocol-core",
+      "allowedWorkspaceDependencies": [],
+      "forbiddenImports": [
+        "@fundable/sdk",
+        "@fundable/web",
+        "@fundable/mobile"
+      ]
+    },
+    {
+      "package": "@fundable/sdk",
+      "directory": "packages/sdk",
+      "layer": "domain-sdk",
+      "allowedWorkspaceDependencies": [],
+      "forbiddenImports": [
+        "@fundable/web",
+        "@fundable/mobile",
+        "apps/web/*",
+        "apps/mobile/*"
+      ]
+    },
+    {
+      "package": "@fundable/web",
+      "directory": "apps/web",
+      "layer": "presentation-web",
+      "allowedWorkspaceDependencies": [
+        "@fundable/sdk"
+      ],
+      "forbiddenImports": [
+        "@fundable/mobile",
+        "apps/mobile/*",
+        "packages/sdk/src/*"
+      ]
+    },
+    {
+      "package": "@fundable/mobile",
+      "directory": "apps/mobile",
+      "layer": "presentation-mobile",
+      "allowedWorkspaceDependencies": [
+        "@fundable/sdk"
+      ],
+      "forbiddenImports": [
+        "@fundable/web",
+        "apps/web/*",
+        "packages/sdk/src/*"
+      ]
+    }
+  ]
+}
