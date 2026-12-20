@@ -1,0 +1,36 @@
+{
+  "inputSchemaVersion": "1.0.0",
+  "scenarios": [
+    {
+      "id": "full-goal-met-on-time",
+      "fundingGoalStroops": "100000000000",
+      "projectedPledgesStroops": "115000000000",
+      "protocolFeeBps": 250,
+      "guaranteedContractOutcome": {
+        "terminalState": "Succeeded",
+        "protocolFeeStroops": "2875000000",
+        "netCreatorClaimableStroops": "112125000000"
+      },
+      "advisoryEstimates": {
+        "estimatedNetworkFeeStroops": "125000",
+        "estimatedVerificationWindowDays": 14,
+        "confidenceLabel": "ESTIMATE_NON_BINDING"
+      }
+    },
+    {
+      "id": "underfunded-deadline-expiry",
+      "fundingGoalStroops": "100000000000",
+      "projectedPledgesStroops": "60000000000",
+      "protocolFeeBps": 250,
+      "guaranteedContractOutcome": {
+        "terminalState": "ExpiredRefundable",
+        "protocolFeeStroops": "0",
+        "donorRefundableStroops": "60000000000"
+      },
+      "advisoryEstimates": {
+        "estimatedNetworkFeeStroops": "95000",
+        "confidenceLabel": "ESTIMATE_NON_BINDING"
+      }
+    }
+  ]
+}
