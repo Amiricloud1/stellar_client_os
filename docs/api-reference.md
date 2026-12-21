@@ -65,6 +65,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/campaigns`](#post--api-campaigns) | `Campaigns` | Create a campaign |
 | `GET` | [`/api/campaigns/{id}`](#get--api-campaigns-id-) | `Campaigns` | Get a campaign and its status history |
 | `PATCH` | [`/api/campaigns/{id}`](#patch--api-campaigns-id-) | `Campaigns` | Update campaign metadata, status, or impact totals |
+| `GET` | [`/api/campaigns/{id}/freshness`](#get--api-campaigns-id-freshness) | `Campaigns` | Get campaign details with read-model freshness metadata |
 | `GET` | [`/api/campaigns/{id}/export`](#get--api-campaigns-id-export) | `Campaigns` | Download sponsor or impact report as CSV |
 | `GET` | [`/api/campaigns/{id}/impact`](#get--api-campaigns-id-impact) | `Campaigns` | Query historical campaign ecological impact over time |
 | `POST` | [`/api/certificates`](#post--api-certificates) | `Certificates` | Generate a contribution receipt or invoice |
@@ -216,6 +217,36 @@ variables (defaults: velocity 0.4, engagement 0.3, completion 0.3).
 | :--- | :--- | :--- |
 | `200` | Updated campaign | `Campaign` |
 | `400` | Request validation failed | `Error` |
+| `404` | The requested resource was not found | `Error` |
+
+---
+
+#### `GET /api/campaigns/{id}/freshness`<a id="get--api-campaigns-id-freshness"></a>
+
+**Summary:** Get campaign details with read-model freshness metadata
+
+**Operation ID:** `getCampaignFreshness`  
+
+Returns the campaign details representation unchanged, with an additive
+`freshness` section describing the authoritative source, ledger
+sequence, observation time, age, lag, and freshness status for every
+chain-derived campaign field. Clients can distinguish confirmed chain
+state (`status`, `raisedAmount`, `sponsorCount`) from delayed
+projections (`treeCount`, `co2Sequestration`), and can detect missing
+indexer state and reorganization corrections.
+
+##### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | - |
+| `network` | `query` | `string` | No | Network whose indexer state should be used. Defaults to the campaign's network. |
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Campaign details with additive freshness metadata | - |
 | `404` | The requested resource was not found | `Error` |
 
 ---
@@ -789,3 +820,6 @@ Subscribe a device to receive campaign milestone push notifications.
 | `SuccessMessage` | `object` | Properties: `success, message` |
 | `MobilePushSubscription` | `object` | Properties: `id, subscriberAddress, campaignId, endpoint, keys, deviceType, enabledMilestones` |
 | `VerificationAuditEntry` | `object` | Properties: `id, campaignId, activityType, actor, details, txHash, createdAt` |
+| `CampaignFreshnessReport` | `object` | Authoritative read-model freshness metadata for campaign details. |
+| `CampaignFieldFreshness` | `object` | Properties: `field, source, confirmed, freshness, ledgerSequence, observationTime, ageMs, lagLedgers, reason` |
+| `CampaignReorgFreshness` | `object` | Properties: `detectedAt, divergedFromLedger, correctedAt, correctedByLedger, affectsObservation` |

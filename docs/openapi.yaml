@@ -246,6 +246,40 @@ paths:
               schema: { $ref: '#/components/schemas/Campaign' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/campaigns/{id}/freshness:
+    get:
+      tags: [Campaigns]
+      summary: Get campaign details with read-model freshness metadata
+      operationId: getCampaignFreshness
+      description: |
+        Returns the campaign details representation unchanged, with an additive
+        `freshness` section describing the authoritative source, ledger
+        sequence, observation time, age, lag, and freshness status for every
+        chain-derived campaign field. Clients can distinguish confirmed chain
+        state (`status`, `raisedAmount`, `sponsorCount`) from delayed
+        projections (`treeCount`, `co2Sequestration`), and can detect missing
+        indexer state and reorganization corrections.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - name: network
+          in: query
+          required: false
+          description: Network whose indexer state should be used. Defaults to the campaign's network.
+          schema: { type: string, enum: [testnet, mainnet] }
+      responses:
+        '200':
+          description: Campaign details with additive freshness metadata
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Campaign'
+                  - type: object
+                    required: [freshness]
+                    properties:
+                      freshness:
+                        $ref: '#/components/schemas/CampaignFreshnessReport'
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/campaigns/{id}/export:
     get:
       tags: [Campaigns]
@@ -1687,3 +1721,86 @@ components:
         details: { type: string }
         txHash: { type: string }
         createdAt: { type: string, format: date-time }
+    CampaignFreshnessReport:
+      type: object
+      description: Authoritative read-model freshness metadata for campaign details.
+      required: [campaignId, generatedAt, thresholds, overallStatus, fields]
+      properties:
+        campaignId: { type: string }
+        network:
+          type: string
+          nullable: true
+        generatedAt: { type: string, format: date-time }
+        thresholds:
+          type: object
+          required: [maxLagLedgers, maxAgeMs]
+          properties:
+            maxLagLedgers: { type: integer, minimum: 1 }
+            maxAgeMs: { type: integer, minimum: 1 }
+        overallStatus:
+          type: string
+          enum: [fresh, stale, reorg-corrected, missing]
+        fields:
+          type: object
+          required: [status, raisedAmount, sponsorCount, treeCount, co2Sequestration]
+          properties:
+            status:
+              $ref: '#/components/schemas/CampaignFieldFreshness'
+            raisedAmount:
+              $ref: '#/components/schemas/CampaignFieldFreshness'
+            sponsorCount:
+              $ref: '#/components/schemas/CampaignFieldFreshness'
+            treeCount:
+              $ref: '#/components/schemas/CampaignFieldFreshness'
+            co2Sequestration:
+              $ref: '#/components/schemas/CampaignFieldFreshness'
+        reorg:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/CampaignReorgFreshness'
+    CampaignFieldFreshness:
+      type: object
+      required: [field, source, confirmed, freshness, ledgerSequence, observationTime, ageMs, lagLedgers, reason]
+      properties:
+        field:
+          type: string
+          enum: [status, raisedAmount, sponsorCount, treeCount, co2Sequestration]
+        source:
+          type: string
+          enum: [chain, projection]
+        confirmed:
+          type: boolean
+          description: True only when the field is chain-sourced and currently fresh.
+        freshness:
+          type: string
+          enum: [fresh, stale, reorg-corrected, missing]
+        ledgerSequence:
+          type: integer
+          nullable: true
+        observationTime:
+          type: string
+          format: date-time
+          nullable: true
+        ageMs:
+          type: integer
+          nullable: true
+        lagLedgers:
+          type: integer
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+    CampaignReorgFreshness:
+      type: object
+      required: [detectedAt, divergedFromLedger, correctedAt, correctedByLedger, affectsObservation]
+      properties:
+        detectedAt: { type: string, format: date-time }
+        divergedFromLedger: { type: integer, minimum: 0 }
+        correctedAt:
+          type: string
+          format: date-time
+          nullable: true
+        correctedByLedger:
+          type: integer
+          nullable: true
+        affectsObservation: { type: boolean }
