@@ -1002,6 +1002,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VerificationAuditEntry'
+  /api/admin/api-consumers:
+    get:
+      tags: [Admin]
+      summary: List API consumer identities and tokens
+      operationId: listApiConsumers
+      description: |
+        Privileged admin listing of API consumer identities and verifier-safe
+        token metadata. Plaintext tokens and verifier hashes are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: API consumer identities with token metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [identities]
+                    properties:
+                      identities:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ApiConsumerIdentityWithTokens'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Admin]
+      summary: Manage API consumer identities and scoped access tokens
+      operationId: manageApiConsumers
+      description: |
+        Privileged admin actions for issue #384: create identities, issue scoped
+        tokens, rotate tokens with an overlap window, revoke tokens immediately,
+        and disable identities. Plaintext tokens are returned exactly once on
+        issuance/rotation and are stored only as SHA-256 verifier hashes.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiConsumerActionRequest'
+      responses:
+        '200':
+          description: Token revoked or identity disabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiConsumerMutationResult'
+        '201':
+          description: Identity created or token issued/rotated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiConsumerMutationResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Identity is disabled or the token was already rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiConsumerError'
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
 components:
   securitySchemes:
@@ -1078,6 +1155,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/GraphQLResponse'
+    Unauthorized:
+      description: Authentication credentials are missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: Required policy or service configuration is unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     RateLimitExceeded:
       description: Rate limit exceeded (Free Tier 100 req/day, Tier 1 1000 req/day, Tier 2 10k req/day)
       headers:
@@ -1687,3 +1776,128 @@ components:
         details: { type: string }
         txHash: { type: string }
         createdAt: { type: string, format: date-time }
+    ApiConsumerIdentity:
+      type: object
+      required: [id, owner, name, status, createdAt, updatedAt, tokenIds, rotationHistory]
+      properties:
+        id: { type: string }
+        owner: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        status: { type: string, enum: [active, disabled] }
+        createdAt: { type: integer }
+        updatedAt: { type: integer }
+        tokenIds:
+          type: array
+          items: { type: string }
+        rotationHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiConsumerRotationHistoryEntry'
+    ApiConsumerRotationHistoryEntry:
+      type: object
+      required: [id, tokenId, action, actor, at, reason, previousTokenId, replacementTokenId]
+      properties:
+        id: { type: string }
+        tokenId: { type: string }
+        action: { type: string, enum: [issued, rotated, revoked] }
+        actor: { type: string }
+        at: { type: integer }
+        reason: { type: string, nullable: true }
+        previousTokenId: { type: string, nullable: true }
+        replacementTokenId: { type: string, nullable: true }
+    ApiConsumerTokenMetadata:
+      type: object
+      description: Verifier-safe token metadata. Never contains plaintext or verifier hashes.
+      required: [id, consumerId, owner, tokenPrefix, hashAlgorithm, scopes, networks, rateClass, issuedAt, expiresAt, revokedAt, replacedBy, rotationOf]
+      properties:
+        id: { type: string }
+        consumerId: { type: string }
+        owner: { type: string }
+        label: { type: string, nullable: true }
+        tokenPrefix: { type: string }
+        hashAlgorithm: { type: string, enum: [sha256] }
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [campaigns:read, campaigns:write, donations:read, settlements:read, analytics:read, webhooks:manage]
+        networks:
+          type: array
+          items:
+            type: string
+            enum: [testnet, mainnet]
+        rateClass: { type: string, enum: [basic, pro, enterprise] }
+        issuedAt: { type: integer }
+        expiresAt: { type: integer }
+        revokedAt: { type: integer, nullable: true }
+        revocationReason: { type: string, nullable: true }
+        replacedBy: { type: string, nullable: true }
+        rotationOf: { type: string, nullable: true }
+        overlapValidUntil: { type: integer, nullable: true }
+    ApiConsumerIdentityWithTokens:
+      allOf:
+        - $ref: '#/components/schemas/ApiConsumerIdentity'
+        - type: object
+          required: [tokens]
+          properties:
+            tokens:
+              type: array
+              items:
+                $ref: '#/components/schemas/ApiConsumerTokenMetadata'
+    ApiConsumerMutationResult:
+      type: object
+      properties:
+        identity:
+          $ref: '#/components/schemas/ApiConsumerIdentity'
+        token:
+          type: string
+          description: Plaintext bearer token, returned once and never stored.
+        tokenMetadata:
+          $ref: '#/components/schemas/ApiConsumerTokenMetadata'
+    ApiConsumerError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            issues:
+              type: array
+              items:
+                type: object
+                properties:
+                  path: { type: string }
+                  message: { type: string }
+    ApiConsumerActionRequest:
+      type: object
+      required: [action, actor]
+      properties:
+        action:
+          type: string
+          enum: [create_identity, issue_token, rotate_token, revoke_token, disable_identity]
+        actor: { type: string }
+        owner: { type: string }
+        name: { type: string }
+        description: { type: string }
+        consumerId: { type: string }
+        tokenId: { type: string }
+        label: { type: string }
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [campaigns:read, campaigns:write, donations:read, settlements:read, analytics:read, webhooks:manage]
+        networks:
+          type: array
+          items:
+            type: string
+            enum: [testnet, mainnet]
+        rateClass: { type: string, enum: [basic, pro, enterprise] }
+        expiresAt: { type: integer }
+        ttlMs: { type: integer }
+        overlapMs: { type: integer }
+        reason: { type: string }

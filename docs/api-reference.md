@@ -88,6 +88,8 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/mobile/push/notify`](#post--api-mobile-push-notify) | `MobilePush` | Dispatch milestone push notification |
 | `GET` | [`/api/campaigns/{id}/verification-audit`](#get--api-campaigns-id-verification-audit) | `CampaignAudit` | Retrieve immutable campaign verification audit trail |
 | `POST` | [`/api/campaigns/{id}/verification-audit`](#post--api-campaigns-id-verification-audit) | `CampaignAudit` | Log verification activity |
+| `GET` | [`/api/admin/api-consumers`](#get--api-admin-api-consumers) | `Admin` | List API consumer identities and tokens |
+| `POST` | [`/api/admin/api-consumers`](#post--api-admin-api-consumers) | `Admin` | Manage API consumer identities and scoped access tokens |
 
 ## API Reference by Resource
 
@@ -745,6 +747,57 @@ Subscribe a device to receive campaign milestone push notifications.
 
 ---
 
+### Tag: Admin
+
+#### `GET /api/admin/api-consumers`<a id="get--api-admin-api-consumers"></a>
+
+**Summary:** List API consumer identities and tokens
+
+**Operation ID:** `listApiConsumers`  
+
+Privileged admin listing of API consumer identities and verifier-safe
+token metadata. Plaintext tokens and verifier hashes are never returned.
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | API consumer identities with token metadata | `object` |
+| `401` | Authentication credentials are missing or invalid | `Error` |
+| `503` | Required policy or service configuration is unavailable | `Error` |
+
+---
+
+#### `POST /api/admin/api-consumers`<a id="post--api-admin-api-consumers"></a>
+
+**Summary:** Manage API consumer identities and scoped access tokens
+
+**Operation ID:** `manageApiConsumers`  
+
+Privileged admin actions for issue #384: create identities, issue scoped
+tokens, rotate tokens with an overlap window, revoke tokens immediately,
+and disable identities. Plaintext tokens are returned exactly once on
+issuance/rotation and are stored only as SHA-256 verifier hashes.
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`ApiConsumerActionRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Token revoked or identity disabled | `object` |
+| `201` | Identity created or token issued/rotated | `object` |
+| `400` | Request validation failed | `Error` |
+| `401` | Authentication credentials are missing or invalid | `Error` |
+| `404` | The requested resource was not found | `Error` |
+| `409` | Identity is disabled or the token was already rotated | `ApiConsumerError` |
+| `503` | Required policy or service configuration is unavailable | `Error` |
+
+---
+
 ## Components Schemas<a id="components"></a>
 
 | Schema | Type | Description / Properties |
@@ -789,3 +842,10 @@ Subscribe a device to receive campaign milestone push notifications.
 | `SuccessMessage` | `object` | Properties: `success, message` |
 | `MobilePushSubscription` | `object` | Properties: `id, subscriberAddress, campaignId, endpoint, keys, deviceType, enabledMilestones` |
 | `VerificationAuditEntry` | `object` | Properties: `id, campaignId, activityType, actor, details, txHash, createdAt` |
+| `ApiConsumerIdentity` | `object` | Properties: `id, owner, name, description, status, createdAt, updatedAt, tokenIds, rotationHistory` |
+| `ApiConsumerRotationHistoryEntry` | `object` | Properties: `id, tokenId, action, actor, at, reason, previousTokenId, replacementTokenId` |
+| `ApiConsumerTokenMetadata` | `object` | Verifier-safe token metadata. Never contains plaintext or verifier hashes. |
+| `ApiConsumerIdentityWithTokens` | `object` | Properties: `-` |
+| `ApiConsumerMutationResult` | `object` | Properties: `identity, token, tokenMetadata` |
+| `ApiConsumerError` | `object` | Properties: `error` |
+| `ApiConsumerActionRequest` | `object` | Properties: `action, actor, owner, name, description, consumerId, tokenId, label, scopes, networks, rateClass, expiresAt, ttlMs, overlapMs, reason` |
