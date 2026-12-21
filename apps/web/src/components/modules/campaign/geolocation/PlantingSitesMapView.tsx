@@ -40,7 +40,15 @@ function MapUpdater({ sites }: { sites: CampaignPlantingSite[] }) {
   return null;
 }
 
-function SitePopup({ site }: { site: CampaignPlantingSite }) {
+function SitePopup({
+  site,
+  isSelected,
+  onSelect,
+}: {
+  site: CampaignPlantingSite;
+  isSelected: boolean;
+  onSelect?: (siteId: string) => void;
+}) {
   const formattedTrees = site.treeCount.toLocaleString();
 
   return (
@@ -76,9 +84,21 @@ function SitePopup({ site }: { site: CampaignPlantingSite }) {
         </div>
       </dl>
 
+      {onSelect && (
+        <button
+          type="button"
+          onClick={() => onSelect(site.id)}
+          aria-label={`Select ${site.campaignName} planting site`}
+          aria-pressed={isSelected}
+          className="block w-full rounded-md border border-fundable-purple/60 bg-fundable-purple/15 px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-fundable-purple/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fundable-purple"
+        >
+          {isSelected ? "Selected site" : "Select this site"}
+        </button>
+      )}
+
       <a
         href={`/campaigns/${site.campaignId}`}
-        className="block w-full rounded-md bg-fundable-purple px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-fundable-purple/80 transition-colors"
+        className="block w-full rounded-md bg-fundable-purple px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-fundable-purple/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fundable-purple"
       >
         View campaign
       </a>
@@ -86,29 +106,43 @@ function SitePopup({ site }: { site: CampaignPlantingSite }) {
   );
 }
 
-function SiteMarker({ site }: { site: CampaignPlantingSite }) {
+function SiteMarker({
+  site,
+  isSelected,
+  onSelect,
+}: {
+  site: CampaignPlantingSite;
+  isSelected: boolean;
+  onSelect?: (siteId: string) => void;
+}) {
   const pathOptions = useMemo(
     () => ({
-      color: colorForSpeciesCount(site.species),
+      color: isSelected ? "#ffffff" : colorForSpeciesCount(site.species),
       fillColor: colorForSpeciesCount(site.species),
-      fillOpacity: 0.55,
-      weight: 2,
+      fillOpacity: isSelected ? 0.9 : 0.55,
+      weight: isSelected ? 3 : 2,
       opacity: 1,
     }),
-    [site],
+    [site, isSelected],
   );
 
   const ariaLabel = `${site.campaignName} — ${site.treeCount.toLocaleString()} trees planted`;
+  const eventHandlers = onSelect
+    ? {
+        click: () => onSelect(site.id),
+      }
+    : undefined;
 
   return (
     <CircleMarker
       center={[site.latitude, site.longitude]}
       pathOptions={pathOptions}
-      radius={radiusForTrees(site.treeCount)}
+      radius={radiusForTrees(site.treeCount) + (isSelected ? 3 : 0)}
       aria-label={ariaLabel}
+      eventHandlers={eventHandlers}
     >
       <Popup>
-        <SitePopup site={site} />
+        <SitePopup site={site} isSelected={isSelected} onSelect={onSelect} />
       </Popup>
     </CircleMarker>
   );
@@ -118,12 +152,16 @@ export interface PlantingSitesMapViewProps {
   sites: CampaignPlantingSite[];
   className?: string;
   isLoading?: boolean;
+  selectedSiteId?: string;
+  onSiteSelect?: (siteId: string) => void;
 }
 
 export function PlantingSitesMapView({
   sites,
   className = "",
   isLoading,
+  selectedSiteId,
+  onSiteSelect,
 }: PlantingSitesMapViewProps) {
   // SSR hydration guard: `true` once mounted on the client, `false` during SSR,
   // so Leaflet never attempts to render on the server.
@@ -178,7 +216,12 @@ export function PlantingSitesMapView({
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
         <MapUpdater sites={sites} />
         {sites.map((site) => (
-          <SiteMarker key={site.id} site={site} />
+          <SiteMarker
+            key={site.id}
+            site={site}
+            isSelected={site.id === selectedSiteId}
+            onSelect={onSiteSelect}
+          />
         ))}
       </MapContainer>
     </div>

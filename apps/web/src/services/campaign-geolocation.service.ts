@@ -230,6 +230,88 @@ export function summarizePlantingSites(sites: CampaignPlantingSite[]): PlantingS
   };
 }
 
+export interface PlantingSiteDiscoveryFilters {
+  species?: string;
+  region?: string;
+  status?: string;
+  search?: string;
+}
+
+export interface PlantingSiteFilterOptions {
+  species: string[];
+  regions: string[];
+  statuses: string[];
+}
+
+function normalizeFilterValue(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+export function filterPlantingSites(
+  sites: CampaignPlantingSite[],
+  filters: PlantingSiteDiscoveryFilters,
+): CampaignPlantingSite[] {
+  const species = normalizeFilterValue(filters.species)?.toLowerCase();
+  const region = normalizeFilterValue(filters.region)?.toLowerCase();
+  const status = normalizeFilterValue(filters.status)?.toLowerCase();
+  const search = normalizeFilterValue(filters.search)?.toLowerCase();
+
+  return sites.filter((site) => {
+    if (species && !site.species.some((entry) => entry.toLowerCase() === species)) {
+      return false;
+    }
+    if (region && (site.region ?? "").trim().toLowerCase() !== region) {
+      return false;
+    }
+    if (status && site.status.trim().toLowerCase() !== status) {
+      return false;
+    }
+    if (search) {
+      const haystack = [
+        site.campaignName,
+        site.location ?? "",
+        site.region ?? "",
+        ...site.species,
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(search)) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+export function getPlantingSiteFilterOptions(
+  sites: CampaignPlantingSite[],
+): PlantingSiteFilterOptions {
+  const species = new Set<string>();
+  const regions = new Set<string>();
+  const statuses = new Set<string>();
+
+  for (const site of sites) {
+    for (const entry of site.species) {
+      const value = entry.trim();
+      if (value) species.add(value);
+    }
+    const region = site.region?.trim();
+    if (region) regions.add(region);
+    const status = site.status.trim();
+    if (status) statuses.add(status);
+  }
+
+  const sort = (values: Set<string>) =>
+    Array.from(values).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
+  return {
+    species: sort(species),
+    regions: sort(regions),
+    statuses: sort(statuses),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Upstream CampaignGeolocationService (issue #853) — geometry helpers over
 // `PlantingSite[]` (bounding-box filtering, GeoJSON export, regional totals).
