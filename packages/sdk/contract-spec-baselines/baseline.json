@@ -1,0 +1,1332 @@
+{
+  "schemaVersion": 1,
+  "kind": "fundable-sdk-contract-spec-baseline",
+  "generatedAt": "deterministic",
+  "source": "packages/sdk/src/generated/*/src/index.ts",
+  "contracts": {
+    "distributor": {
+      "contract": "distributor",
+      "specEntries": [
+        "AAAAAAAAAAAAAAAJZ2V0X2FkbWluAAAAAAAAAAAAAAEAAAPoAAAAEw==",
+        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAABRwcm90b2NvbF9mZWVfcGVyY2VudAAAAAQAAAAAAAAAC2ZlZV9hZGRyZXNzAAAAABMAAAAA",
+        "AAAAAAAAAAAAAAAOZ2V0X3VzZXJfc3RhdHMAAAAAAAEAAAAAAAAABHVzZXIAAAATAAAAAQAAA+gAAAfQAAAACVVzZXJTdGF0cwAAAA==",
+        "AAAAAAAAAAAAAAAPZ2V0X3Rva2VuX3N0YXRzAAAAAAEAAAAAAAAABXRva2VuAAAAAAAAEwAAAAEAAAPoAAAH0AAAAApUb2tlblN0YXRzAAA=",
+        "AAAAAAAAAAAAAAAQZGlzdHJpYnV0ZV9lcXVhbAAAAAQAAAAAAAAABnNlbmRlcgAAAAAAEwAAAAAAAAAFdG9rZW4AAAAAAAATAAAAAAAAAAx0b3RhbF9hbW91bnQAAAALAAAAAAAAAApyZWNpcGllbnRzAAAAAAPqAAAAEwAAAAA=",
+        "AAAAAAAAAAAAAAAQc2V0X3Byb3RvY29sX2ZlZQAAAAIAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAPbmV3X2ZlZV9wZXJjZW50AAAAAAQAAAAA",
+        "AAAAAAAAAAAAAAATZGlzdHJpYnV0ZV93ZWlnaHRlZAAAAAAEAAAAAAAAAAZzZW5kZXIAAAAAABMAAAAAAAAABXRva2VuAAAAAAAAEwAAAAAAAAAKcmVjaXBpZW50cwAAAAAD6gAAABMAAAAAAAAAB2Ftb3VudHMAAAAD6gAAAAsAAAAA",
+        "AAAAAAAAAAAAAAAXZ2V0X3RvdGFsX2Rpc3RyaWJ1dGlvbnMAAAAAAAAAAAEAAAAG",
+        "AAAAAAAAAAAAAAAYZ2V0X2Rpc3RyaWJ1dGlvbl9oaXN0b3J5AAAAAgAAAAAAAAAIc3RhcnRfaWQAAAAGAAAAAAAAAAVsaW1pdAAAAAAAAAYAAAABAAAD6gAAB9AAAAATRGlzdHJpYnV0aW9uSGlzdG9yeQA=",
+        "AAAAAAAAAAAAAAAcZ2V0X3RvdGFsX2Rpc3RyaWJ1dGVkX2Ftb3VudAAAAAAAAAABAAAACw==",
+        "AAAAAQAAAAAAAAAAAAAACVVzZXJTdGF0cwAAAAAAAAIAAAAAAAAAF2Rpc3RyaWJ1dGlvbnNfaW5pdGlhdGVkAAAAAAQAAAAAAAAADHRvdGFsX2Ftb3VudAAAAAs=",
+        "AAAAAQAAAAAAAAAAAAAAClRva2VuU3RhdHMAAAAAAAMAAAAAAAAAEmRpc3RyaWJ1dGlvbl9jb3VudAAAAAAABAAAAAAAAAAJbGFzdF90aW1lAAAAAAAABgAAAAAAAAAMdG90YWxfYW1vdW50AAAACw==",
+        "AAAAAQAAAAAAAAAAAAAAE0Rpc3RyaWJ1dGlvbkhpc3RvcnkAAAAABQAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAABByZWNpcGllbnRzX2NvdW50AAAABAAAAAAAAAAGc2VuZGVyAAAAAAATAAAAAAAAAAl0aW1lc3RhbXAAAAAAAAAGAAAAAAAAAAV0b2tlbgAAAAAAABM="
+      ],
+      "methods": [
+        {
+          "name": "distribute_equal",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "sender",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "total_amount",
+                  "type": "i128",
+                  "optional": false
+                },
+                {
+                  "name": "recipients",
+                  "type": "Array<string>",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "distribute_weighted",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "sender",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "recipients",
+                  "type": "Array<string>",
+                  "optional": false
+                },
+                {
+                  "name": "amounts",
+                  "type": "Array<i128>",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "get_admin",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "Option<string>"
+        },
+        {
+          "name": "get_distribution_history",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "start_id",
+                  "type": "u64",
+                  "optional": false
+                },
+                {
+                  "name": "limit",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "Array<DistributionHistory>"
+        },
+        {
+          "name": "get_token_stats",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "token",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "Option<TokenStats>"
+        },
+        {
+          "name": "get_total_distributed_amount",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "i128"
+        },
+        {
+          "name": "get_total_distributions",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "u64"
+        },
+        {
+          "name": "get_user_stats",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "user",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "Option<UserStats>"
+        },
+        {
+          "name": "initialize",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "admin",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "protocol_fee_percent",
+                  "type": "u32",
+                  "optional": false
+                },
+                {
+                  "name": "fee_address",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "set_protocol_fee",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "admin",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "new_fee_percent",
+                  "type": "u32",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        }
+      ],
+      "errors": {},
+      "types": [
+        {
+          "name": "DistributionHistory",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "amount",
+              "optional": false,
+              "type": "i128"
+            },
+            {
+              "name": "recipients_count",
+              "optional": false,
+              "type": "u32"
+            },
+            {
+              "name": "sender",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "timestamp",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "token",
+              "optional": false,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "TokenStats",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "distribution_count",
+              "optional": false,
+              "type": "u32"
+            },
+            {
+              "name": "last_time",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "total_amount",
+              "optional": false,
+              "type": "i128"
+            }
+          ]
+        },
+        {
+          "name": "UserStats",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "distributions_initiated",
+              "optional": false,
+              "type": "u32"
+            },
+            {
+              "name": "total_amount",
+              "optional": false,
+              "type": "i128"
+            }
+          ]
+        }
+      ]
+    },
+    "payment-stream": {
+      "contract": "payment-stream",
+      "specEntries": [
+        "AAAAAAAAAA9DYW5jZWwgYSBzdHJlYW0AAAAADWNhbmNlbF9zdHJlYW0AAAAAAAABAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAGAAAAAA==",
+        "AAAAAAAAAB1HZXQgdGhlIGN1cnJlbnQgZmVlIGNvbGxlY3RvcgAAAAAAABFnZXRfZmVlX2NvbGxlY3RvcgAAAAAAAAAAAAABAAAAEw==",
+        "AAAAAAAAAB1HZXQgdGhlIGRlbGVnYXRlIGZvciBhIHN0cmVhbQAAAAAAAAxnZXRfZGVsZWdhdGUAAAABAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAGAAAAAQAAA+gAAAAT",
+        "AAAAAAAAAB1TZXQgdGhlIGZlZSBjb2xsZWN0b3IgYWRkcmVzcwAAAAAAABFzZXRfZmVlX2NvbGxlY3RvcgAAAAAAAAEAAAAAAAAAEW5ld19mZWVfY29sbGVjdG9yAAAAAAAAEwAAAAA=",
+        "AAAAAAAAABJHZXQgc3RyZWFtIGRldGFpbHMAAAAAAApnZXRfc3RyZWFtAAAAAAABAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAGAAAAAQAAB9AAAAAGU3RyZWFtAAA=",
+        "AAAAAAAAABZXaXRoZHJhdyBmcm9tIGEgc3RyZWFtAAAAAAAId2l0aGRyYXcAAAACAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAGAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAA",
+        "AAAAAAAAABdJbml0aWFsaXplIHRoZSBjb250cmFjdAAAAAAKaW5pdGlhbGl6ZQAAAAAAAwAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAA1mZWVfY29sbGVjdG9yAAAAAAAAEwAAAAAAAAAQZ2VuZXJhbF9mZWVfcmF0ZQAAAAQAAAAA",
+        "AAAAAAAAABlHZXQgcHJvdG9jb2wtd2lkZSBtZXRyaWNzAAAAAAAAFGdldF9wcm90b2NvbF9tZXRyaWNzAAAAAAAAAAEAAAfQAAAAD1Byb3RvY29sTWV0cmljcwA=",
+        "AAAAAAAAABlTZXQgdGhlIHByb3RvY29sIGZlZSByYXRlAAAAAAAAFXNldF9wcm90b2NvbF9mZWVfcmF0ZQAAAAAAAAEAAAAAAAAADG5ld19mZWVfcmF0ZQAAAAQAAAAA",
+        "AAAAAAAAABtDcmVhdGUgYSBuZXcgcGF5bWVudCBzdHJlYW0AAAAADWNyZWF0ZV9zdHJlYW0AAAAAAAAHAAAAAAAAAAZzZW5kZXIAAAAAABMAAAAAAAAACXJlY2lwaWVudAAAAAAAABMAAAAAAAAABXRva2VuAAAAAAAAEwAAAAAAAAAMdG90YWxfYW1vdW50AAAACwAAAAAAAAAOaW5pdGlhbF9hbW91bnQAAAAAAAsAAAAAAAAACnN0YXJ0X3RpbWUAAAAAAAYAAAAAAAAACGVuZF90aW1lAAAABgAAAAEAAAAG",
+        "AAAAAAAAABtHZXQgc3RyZWFtLXNwZWNpZmljIG1ldHJpY3MAAAAAEmdldF9zdHJlYW1fbWV0cmljcwAAAAAAAQAAAAAAAAAJc3RyZWFtX2lkAAAAAAAABgAAAAEAAAfQAAAADVN0cmVhbU1ldHJpY3MAAAA=",
+        "AAAAAAAAABxQYXVzZSBhIHN0cmVhbSAoc2VuZGVyIG9ubHkpAAAADHBhdXNlX3N0cmVhbQAAAAEAAAAAAAAACXN0cmVhbV9pZAAAAAAAAAYAAAAA",
+        "AAAAAAAAACBSZXZva2UgdGhlIGRlbGVnYXRlIGZvciBhIHN0cmVhbQAAAA9yZXZva2VfZGVsZWdhdGUAAAAAAQAAAAAAAAAJc3RyZWFtX2lkAAAAAAAABgAAAAA=",
+        "AAAAAAAAACFHZXQgdGhlIGN1cnJlbnQgcHJvdG9jb2wgZmVlIHJhdGUAAAAAAAAVZ2V0X3Byb3RvY29sX2ZlZV9yYXRlAAAAAAAAAAAAAAEAAAAE",
+        "AAAAAAAAACREZXBvc2l0IHRva2VucyB0byBhbiBleGlzdGluZyBzdHJlYW0AAAAHZGVwb3NpdAAAAAACAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAGAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAA",
+        "AAAAAAAAACRSZXN1bWUgYSBwYXVzZWQgc3RyZWFtIChzZW5kZXIgb25seSkAAAANcmVzdW1lX3N0cmVhbQAAAAAAAAEAAAAAAAAACXN0cmVhbV9pZAAAAAAAAAYAAAAA",
+        "AAAAAAAAACpDYWxjdWxhdGUgd2l0aGRyYXdhYmxlIGFtb3VudCBmb3IgYSBzdHJlYW0AAAAAABN3aXRoZHJhd2FibGVfYW1vdW50AAAAAAEAAAAAAAAACXN0cmVhbV9pZAAAAAAAAAYAAAABAAAACw==",
+        "AAAAAAAAADBTZXQgYSBkZWxlZ2F0ZSBmb3Igd2l0aGRyYXdhbCByaWdodHMgb24gYSBzdHJlYW0AAAAMc2V0X2RlbGVnYXRlAAAAAgAAAAAAAAAJc3RyZWFtX2lkAAAAAAAABgAAAAAAAAAIZGVsZWdhdGUAAAATAAAAAA==",
+        "AAAAAAAAADNXaXRoZHJhdyB0aGUgbWF4aW11bSBhdmFpbGFibGUgYW1vdW50IGZyb20gYSBzdHJlYW0AAAAADHdpdGhkcmF3X21heAAAAAEAAAAAAAAACXN0cmVhbV9pZAAAAAAAAAYAAAAA",
+        "AAAAAQAAAAAAAAAAAAAAEVN0cmVhbVBhdXNlZEV2ZW50AAAAAAAAAgAAAAAAAAAJcGF1c2VkX2F0AAAAAAAABgAAAAAAAAAJc3RyZWFtX2lkAAAAAAAABg==",
+        "AAAAAQAAAAAAAAAAAAAAElN0cmVhbVJlc3VtZWRFdmVudAAAAAAAAwAAAAAAAAAPcGF1c2VkX2R1cmF0aW9uAAAAAAYAAAAAAAAACnJlc3VtZWRfYXQAAAAAAAYAAAAAAAAACXN0cmVhbV9pZAAAAAAAAAY=",
+        "AAAAAQAAAB1EZWxlZ2F0aW9uIGdyYW50ZWQgZXZlbnQgZGF0YQAAAAAAAAAAAAAWRGVsZWdhdGlvbkdyYW50ZWRFdmVudAAAAAAAAwAAAAAAAAAIZGVsZWdhdGUAAAATAAAAAAAAAAlyZWNpcGllbnQAAAAAAAATAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAG",
+        "AAAAAQAAAB1EZWxlZ2F0aW9uIHJldm9rZWQgZXZlbnQgZGF0YQAAAAAAAAAAAAAWRGVsZWdhdGlvblJldm9rZWRFdmVudAAAAAAAAgAAAAAAAAAJcmVjaXBpZW50AAAAAAAAEwAAAAAAAAAJc3RyZWFtX2lkAAAAAAAABg==",
+        "AAAAAQAAAB5Qcm90b2NvbC13aWRlIG1ldHJpY3MgdHJhY2tpbmcAAAAAAAAAAAAPUHJvdG9jb2xNZXRyaWNzAAAAAAQAAAAAAAAAFHRvdGFsX2FjdGl2ZV9zdHJlYW1zAAAABgAAAAAAAAARdG90YWxfZGVsZWdhdGlvbnMAAAAAAAAGAAAAAAAAABV0b3RhbF9zdHJlYW1zX2NyZWF0ZWQAAAAAAAAGAAAAAAAAABV0b3RhbF90b2tlbnNfc3RyZWFtZWQAAAAAAAAL",
+        "AAAAAQAAABVTdHJlYW0gZGF0YSBzdHJ1Y3R1cmUAAAAAAAAAAAAABlN0cmVhbQAAAAAADAAAAAAAAAAHYmFsYW5jZQAAAAALAAAAAAAAAAhlbmRfdGltZQAAAAYAAAAAAAAAAmlkAAAAAAAGAAAAAAAAAAlwYXVzZWRfYXQAAAAAAAPoAAAABgAAAAAAAAAJcmVjaXBpZW50AAAAAAAAEwAAAAAAAAAGc2VuZGVyAAAAAAATAAAAAAAAAApzdGFydF90aW1lAAAAAAAGAAAAAAAAAAZzdGF0dXMAAAAAB9AAAAAMU3RyZWFtU3RhdHVzAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAAAAAADHRvdGFsX2Ftb3VudAAAAAsAAAAAAAAAFXRvdGFsX3BhdXNlZF9kdXJhdGlvbgAAAAAAAAYAAAAAAAAAEHdpdGhkcmF3bl9hbW91bnQAAAAL",
+        "AAAAAQAAABhGZWUgY29sbGVjdGVkIGV2ZW50IGRhdGEAAAAAAAAAEUZlZUNvbGxlY3RlZEV2ZW50AAAAAAAAAgAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAlzdHJlYW1faWQAAAAAAAAG",
+        "AAAAAQAAABlTdHJlYW0gZGVwb3NpdCBldmVudCBkYXRhAAAAAAAAAAAAABJTdHJlYW1EZXBvc2l0RXZlbnQAAAAAAAIAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAJc3RyZWFtX2lkAAAAAAAABg==",
+        "AAAAAQAAABtQZXItc3RyZWFtIG1ldHJpY3MgdHJhY2tpbmcAAAAAAAAAAA1TdHJlYW1NZXRyaWNzAAAAAAAABwAAAAAAAAAQY3VycmVudF9kZWxlZ2F0ZQAAA+gAAAATAAAAAAAAAA1sYXN0X2FjdGl2aXR5AAAAAAAABgAAAAAAAAAUbGFzdF9kZWxlZ2F0aW9uX3RpbWUAAAAGAAAAAAAAAAtwYXVzZV9jb3VudAAAAAAEAAAAAAAAABF0b3RhbF9kZWxlZ2F0aW9ucwAAAAAAAAQAAAAAAAAAD3RvdGFsX3dpdGhkcmF3bgAAAAALAAAAAAAAABB3aXRoZHJhd2FsX2NvdW50AAAABA==",
+        "AAAAAgAAABJTdHJlYW0gc3RhdHVzIGVudW0AAAAAAAAAAAAMU3RyZWFtU3RhdHVzAAAABAAAAAAAAAAAAAAABkFjdGl2ZQAAAAAAAAAAAAAAAAAGUGF1c2VkAAAAAAAAAAAAAAAAAAhDYW5jZWxlZAAAAAAAAAAAAAAACUNvbXBsZXRlZAAAAA==",
+        "AAAABAAAAB5DdXN0b20gZXJyb3JzIGZvciB0aGUgY29udHJhY3QAAAAAAAAAAAAFRXJyb3IAAAAAAAAQAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAAxVbmF1dGhvcml6ZWQAAAADAAAAAAAAAA1JbnZhbGlkQW1vdW50AAAAAAAABAAAAAAAAAAQSW52YWxpZFRpbWVSYW5nZQAAAAUAAAAAAAAADlN0cmVhbU5vdEZvdW5kAAAAAAAGAAAAAAAAAA9TdHJlYW1Ob3RBY3RpdmUAAAAABwAAAAAAAAAPU3RyZWFtTm90UGF1c2VkAAAAAAgAAAAAAAAAFlN0cmVhbUNhbm5vdEJlQ2FuY2VsZWQAAAAAAAkAAAAAAAAAGEluc3VmZmljaWVudFdpdGhkcmF3YWJsZQAAAAoAAAAAAAAADlRyYW5zZmVyRmFpbGVkAAAAAAALAAAAAAAAAApGZWVUb29IaWdoAAAAAAAMAAAAAAAAABBJbnZhbGlkUmVjaXBpZW50AAAADQAAAAAAAAATRGVwb3NpdEV4Y2VlZHNUb3RhbAAAAAAOAAAAAAAAABJBcml0aG1ldGljT3ZlcmZsb3cAAAAAAA8AAAAAAAAAD0ludmFsaWREZWxlZ2F0ZQAAAAAQ"
+      ],
+      "methods": [
+        {
+          "name": "cancel_stream",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "create_stream",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "sender",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "recipient",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "total_amount",
+                  "type": "i128",
+                  "optional": false
+                },
+                {
+                  "name": "initial_amount",
+                  "type": "i128",
+                  "optional": false
+                },
+                {
+                  "name": "start_time",
+                  "type": "u64",
+                  "optional": false
+                },
+                {
+                  "name": "end_time",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "u64"
+        },
+        {
+          "name": "deposit",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                },
+                {
+                  "name": "amount",
+                  "type": "i128",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "get_delegate",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "Option<string>"
+        },
+        {
+          "name": "get_fee_collector",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "string"
+        },
+        {
+          "name": "get_protocol_fee_rate",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "u32"
+        },
+        {
+          "name": "get_protocol_metrics",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "ProtocolMetrics"
+        },
+        {
+          "name": "get_stream",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "Stream"
+        },
+        {
+          "name": "get_stream_metrics",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "StreamMetrics"
+        },
+        {
+          "name": "initialize",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "admin",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "fee_collector",
+                  "type": "string",
+                  "optional": false
+                },
+                {
+                  "name": "general_fee_rate",
+                  "type": "u32",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "pause_stream",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "resume_stream",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "revoke_delegate",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "set_delegate",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                },
+                {
+                  "name": "delegate",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "set_fee_collector",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "new_fee_collector",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "set_protocol_fee_rate",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "new_fee_rate",
+                  "type": "u32",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "withdraw",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                },
+                {
+                  "name": "amount",
+                  "type": "i128",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "withdraw_max",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "withdrawable_amount",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "stream_id",
+                  "type": "u64",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "i128"
+        }
+      ],
+      "errors": {
+        "1": "AlreadyInitialized",
+        "2": "NotInitialized",
+        "3": "Unauthorized",
+        "4": "InvalidAmount",
+        "5": "InvalidTimeRange",
+        "6": "StreamNotFound",
+        "7": "StreamNotActive",
+        "8": "StreamNotPaused",
+        "9": "StreamCannotBeCanceled",
+        "10": "InsufficientWithdrawable",
+        "11": "TransferFailed",
+        "12": "FeeTooHigh",
+        "13": "InvalidRecipient",
+        "14": "DepositExceedsTotal",
+        "15": "ArithmeticOverflow",
+        "16": "InvalidDelegate"
+      },
+      "types": [
+        {
+          "name": "DelegationGrantedEvent",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "delegate",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "recipient",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "stream_id",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        },
+        {
+          "name": "DelegationRevokedEvent",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "recipient",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "stream_id",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        },
+        {
+          "name": "FeeCollectedEvent",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "amount",
+              "optional": false,
+              "type": "i128"
+            },
+            {
+              "name": "stream_id",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        },
+        {
+          "name": "ProtocolMetrics",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "total_active_streams",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "total_delegations",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "total_streams_created",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "total_tokens_streamed",
+              "optional": false,
+              "type": "i128"
+            }
+          ]
+        },
+        {
+          "name": "Stream",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "balance",
+              "optional": false,
+              "type": "i128"
+            },
+            {
+              "name": "end_time",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "id",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "paused_at",
+              "optional": false,
+              "type": "Option<u64>"
+            },
+            {
+              "name": "recipient",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "sender",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "start_time",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "status",
+              "optional": false,
+              "type": "StreamStatus"
+            },
+            {
+              "name": "token",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "total_amount",
+              "optional": false,
+              "type": "i128"
+            },
+            {
+              "name": "total_paused_duration",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "withdrawn_amount",
+              "optional": false,
+              "type": "i128"
+            }
+          ]
+        },
+        {
+          "name": "StreamDepositEvent",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "amount",
+              "optional": false,
+              "type": "i128"
+            },
+            {
+              "name": "stream_id",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        },
+        {
+          "name": "StreamMetrics",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "current_delegate",
+              "optional": false,
+              "type": "Option<string>"
+            },
+            {
+              "name": "last_activity",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "last_delegation_time",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "pause_count",
+              "optional": false,
+              "type": "u32"
+            },
+            {
+              "name": "total_delegations",
+              "optional": false,
+              "type": "u32"
+            },
+            {
+              "name": "total_withdrawn",
+              "optional": false,
+              "type": "i128"
+            },
+            {
+              "name": "withdrawal_count",
+              "optional": false,
+              "type": "u32"
+            }
+          ]
+        },
+        {
+          "name": "StreamPausedEvent",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "paused_at",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "stream_id",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        },
+        {
+          "name": "StreamResumedEvent",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "paused_duration",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "resumed_at",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "stream_id",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        },
+        {
+          "name": "StreamStatus",
+          "kind": "type",
+          "value": "{tag:\"Active\",values:void} | {tag:\"Paused\",values:void} | {tag:\"Canceled\",values:void} | {tag:\"Completed\",values:void}"
+        }
+      ]
+    },
+    "planter": {
+      "contract": "planter",
+      "specEntries": [
+        "AAAAAAAAAAAAAAAKaW5pdGlhbGl6ZQAAAAADAAAAAAAAAAVhZG1pbgAAAAARAAAAAAAAAAxyZXdhcmRfdG9rZW4AAAAAEQAAAAAAAAANcmV3YXJkX2Ftb3VudAAAAAAKAAAAAA=="
+      ],
+      "methods": [
+        {
+          "name": "claim_referral_reward",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "referrer",
+                  "type": "string;referred_planter:string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "complete_job",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "planter",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "get_planter",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "planter",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "PlanterInfo"
+        },
+        {
+          "name": "get_referral_info",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "referrer",
+                  "type": "string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "ReferralInfo"
+        },
+        {
+          "name": "get_reward_amount",
+          "params": [
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "bigint"
+        },
+        {
+          "name": "initialize",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "admin",
+                  "type": "string;reward_token:string;reward_amount:i128",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "register_planter",
+          "params": [
+            {
+              "kind": "object",
+              "optional": true,
+              "fields": [
+                {
+                  "name": "planter",
+                  "type": "string;referrer?:string",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        },
+        {
+          "name": "set_reward_amount",
+          "params": [
+            {
+              "kind": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "new_amount",
+                  "type": "i128",
+                  "optional": false
+                }
+              ]
+            },
+            {
+              "kind": "named",
+              "name": "options",
+              "optional": true,
+              "type": "MethodOptions"
+            }
+          ],
+          "returns": "null"
+        }
+      ],
+      "errors": {},
+      "types": [
+        {
+          "name": "PlanterInfo",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "address",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "name": "first_job_reward_claimed",
+              "optional": false,
+              "type": "boolean"
+            },
+            {
+              "name": "jobs_completed",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "referrer",
+              "optional": true,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "ReferralInfo",
+          "kind": "interface",
+          "fields": [
+            {
+              "name": "referral_count",
+              "optional": false,
+              "type": "u64"
+            },
+            {
+              "name": "successful_referrals",
+              "optional": false,
+              "type": "u64"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
