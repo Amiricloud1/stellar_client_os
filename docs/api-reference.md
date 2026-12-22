@@ -91,6 +91,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/mobile/push/notify`](#post--api-mobile-push-notify) | `MobilePush` | Dispatch milestone push notification |
 | `GET` | [`/api/campaigns/{id}/verification-audit`](#get--api-campaigns-id-verification-audit) | `CampaignAudit` | Retrieve immutable campaign verification audit trail |
 | `POST` | [`/api/campaigns/{id}/verification-audit`](#post--api-campaigns-id-verification-audit) | `CampaignAudit` | Log verification activity |
+| `GET` | [`/api/read-consistency`](#get--api-read-consistency) | `ReadConsistency` | List read consistency contracts and endpoint routing table |
 
 ## API Reference by Resource
 
@@ -842,6 +843,27 @@ Subscribe a device to receive campaign milestone push notifications.
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
 | `201` | Activity logged to immutable trail | `VerificationAuditEntry` |
+
+---
+
+### Tag: ReadConsistency
+
+#### `GET /api/read-consistency`<a id="get--api-read-consistency"></a>
+
+**Summary:** List read consistency contracts and endpoint routing table
+
+**Operation ID:** `getReadConsistencyPolicy`  
+
+Returns the declared read consistency classes (`strong`, `bounded-stale`,
+`eventual`), their replica eligibility, replication lag bounds, settlement
+confirmation rules, response header names, and the endpoint-to-class mapping.
+Replica topology, hostnames, credentials, and live lag data are not returned.
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Read consistency policy | `ReadConsistencyPolicy` |
 
 ---
 

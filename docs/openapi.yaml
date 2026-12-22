@@ -81,6 +81,8 @@ tags:
     description: Mobile push notification subscriptions and milestone delivery
   - name: CampaignAudit
     description: Immutable on-chain verification audit trail for campaigns
+  - name: ReadConsistency
+    description: Read consistency contracts and endpoint routing policy
 
 x-api-version: 1.0.0
 
