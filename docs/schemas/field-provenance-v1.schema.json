@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.network/schemas/field-provenance-v1.schema.json",
+  "title": "API Field Provenance Metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "domain", "fields"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "domain": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,48}$" },
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source"],
+        "properties": {
+          "source": {
+            "enum": ["user_entered", "indexed", "contract_confirmed", "derived"]
+          },
+          "derivedFrom": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string" }
+          },
+          "asOf": { "type": "string", "format": "date-time" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "source": { "const": "derived" } } },
+            "then": { "required": ["derivedFrom"] },
+            "else": { "not": { "required": ["derivedFrom"] } }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -302,6 +302,9 @@ paths:
                       currentImpact: { type: object }
                       impactAtDate: { type: object }
                       timeline: { type: array, items: { type: object } }
+                  fieldProvenance:
+                    $ref: '#/components/schemas/FieldProvenanceMetadata'
+                    description: Stable public provenance for impact figures (issue #388).
         '404': { $ref: '#/components/responses/NotFound' }
   /api/campaigns/{id}/selective-disclosure-receipt:
     post:

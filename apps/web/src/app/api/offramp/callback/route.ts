@@ -3,6 +3,10 @@ import { z } from "zod";
 import { offrampSettlementService } from "@/services/offramp-settlement.service";
 import { CallbackValidationError } from "@/lib/callback-validation";
 import type { PayoutStatus, SettlementFailureCategory } from "@/types/offramp";
+import {
+  SETTLEMENT_STATUS_FIELD_PROVENANCE,
+  withFieldProvenance,
+} from "@/lib/api-field-provenance";
 
 const CallbackSchema = z.object({
   callbackId: z.string().min(1, "callbackId is required"),
@@ -85,10 +89,15 @@ export async function POST(req: NextRequest) {
       metadata: payload.metadata,
     });
 
-    return NextResponse.json({
-      success: true,
-      data: result,
-    });
+    return NextResponse.json(
+      withFieldProvenance(
+        {
+          success: true,
+          data: result,
+        },
+        SETTLEMENT_STATUS_FIELD_PROVENANCE,
+      ),
+    );
   } catch (err: unknown) {
     // Handle validation errors with appropriate HTTP status codes
     if (err instanceof CallbackValidationError) {
