@@ -789,3 +789,5 @@ Subscribe a device to receive campaign milestone push notifications.
 | `SuccessMessage` | `object` | Properties: `success, message` |
 | `MobilePushSubscription` | `object` | Properties: `id, subscriberAddress, campaignId, endpoint, keys, deviceType, enabledMilestones` |
 | `VerificationAuditEntry` | `object` | Properties: `id, campaignId, activityType, actor, details, txHash, createdAt` |
+| `FieldProvenanceEntry` | `object` | Properties: `source, derivedFrom, asOf` |
+| `FieldProvenanceMetadata` | `object` | Properties: `schemaVersion, domain, fields` |

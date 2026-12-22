@@ -302,6 +302,9 @@ paths:
                       currentImpact: { type: object }
                       impactAtDate: { type: object }
                       timeline: { type: array, items: { type: object } }
+                  fieldProvenance:
+                    $ref: '#/components/schemas/FieldProvenanceMetadata'
+                    description: Stable public provenance for impact figures (issue #388).
         '404': { $ref: '#/components/responses/NotFound' }
   /api/certificates:
     post:
@@ -1687,3 +1690,39 @@ components:
         details: { type: string }
         txHash: { type: string }
         createdAt: { type: string, format: date-time }
+    FieldProvenanceEntry:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [user_entered, indexed, contract_confirmed, derived]
+        derivedFrom:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+          description: Public field paths a derived value is computed from.
+        asOf:
+          type: string
+          format: date-time
+          description: ISO-8601 observation or confirmation time.
+    FieldProvenanceMetadata:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, domain, fields]
+      properties:
+        schemaVersion:
+          type: integer
+          enum: [1]
+        domain:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{1,48}$'
+          description: Stable public domain, e.g. donation_total, impact_figure, settlement_status.
+        fields:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/FieldProvenanceEntry'
+          description: Public field path to provenance entry. Internal identifiers are forbidden.
