@@ -136,6 +136,11 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
 
   // ── Authenticated ─────────────────────────────────────────────────────────
   { path: '/api/me', policy: 'authenticated' },
+  { path: '/api/me/sessions', policy: 'authenticated' },
+  { path: '/api/me/sessions/:id', policy: 'authenticated' },
+  { path: '/api/me/wallets', policy: 'authenticated' },
+  { path: '/api/me/wallets/challenges', policy: 'authenticated' },
+  { path: '/api/me/wallets/challenges/verify', policy: 'authenticated' },
   { path: '/api/orders', policy: 'authenticated' },
   { path: '/api/orders/:id', policy: 'authenticated' },
   { path: '/api/notifications', policy: 'authenticated' },
@@ -147,6 +152,10 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
   // service layer; the policy boundary only requires a valid session.
   { path: '/api/campaigns/:id/exports', policy: 'authenticated' },
   { path: '/api/campaigns/:id/exports/:jobId', policy: 'authenticated' },
+  // Selective-disclosure donor receipts (issue #389). Issuance carries donor
+  // context; PUT verification is public and uses only the claim, issuer public
+  // key, expected audience, clock and revocation lists.
+  { path: '/api/campaigns/:id/selective-disclosure-receipt', policy: 'authenticated' },
 
   // ── Privileged ────────────────────────────────────────────────────────────
   { path: '/api/admin/users', policy: 'privileged', roles: DEFAULT_PRIVILEGED_ROLES },
@@ -155,6 +164,8 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
   // Audited operator webhook redelivery (issue #230). Each manual attempt is
   // recorded; only privileged operators may trigger a redelivery.
   { path: '/api/admin/webhooks/:id/redeliver', policy: 'privileged', roles: DEFAULT_PRIVILEGED_ROLES },
+  // Webhook delivery replay with redaction and approval gates (issue #386).
+  { path: '/api/webhooks/replay', policy: 'privileged', roles: DEFAULT_PRIVILEGED_ROLES },
   // Canary rollout control (issue #282). Rehearsal, promotion, evaluation, and
   // rollback are privileged operator actions and are recorded in the
   // controller's audit history.
