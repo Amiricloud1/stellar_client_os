@@ -81,6 +81,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/webhooks/subscriptions`](#post--api-webhooks-subscriptions) | `Webhooks` | Register a webhook subscription |
 | `DELETE` | [`/api/webhooks/subscriptions/{id}`](#delete--api-webhooks-subscriptions-id-) | `Webhooks` | Delete a webhook subscription |
 | `POST` | [`/api/webhooks/trigger`](#post--api-webhooks-trigger) | `Webhooks` | Dispatch a webhook event |
+| `POST` | [`/api/webhooks/replay`](#post--api-webhooks-replay) | `Webhooks` | Request or execute a webhook delivery replay |
 | `POST` | [`/api/mobile/push/subscribe`](#post--api-mobile-push-subscribe) | `MobilePush` | Register mobile push subscription |
 | `DELETE` | [`/api/mobile/push/subscribe`](#delete--api-mobile-push-subscribe) | `MobilePush` | Unregister mobile push subscription |
 | `GET` | [`/api/mobile/push/subscribe`](#get--api-mobile-push-subscribe) | `MobilePush` | Get subscriptions for a wallet |
@@ -594,6 +595,39 @@ Intended for testing and administrative event dispatch.
 
 ---
 
+#### `POST /api/webhooks/replay`<a id="post--api-webhooks-replay"></a>
+
+**Summary:** Request or execute a webhook delivery replay
+
+**Operation ID:** `replayWebhookDelivery`  
+
+Privileged two-step replay flow. Requires `Authorization: Bearer <ADMIN_API_KEY>`,
+an `X-Operator-Id` listed in `WEBHOOK_REPLAY_OPERATORS`, and the `webhooks:replay`
+scope for the delivery's owning account. `action: request` returns a redacted
+payload preview plus a single-use approval. `action: execute` consumes the approval,
+preserves the original delivery identity and appends an audit record.
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`WebhookReplayRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Redacted preview with approval, or execution audit record | `WebhookReplayResponse` |
+| `400` | Missing reason or invalid request | `WebhookReplayErrorResponse` |
+| `401` | Missing or invalid admin bearer token | `Error` |
+| `403` | Operator lacks replay scope, account access or a valid approval | `WebhookReplayErrorResponse` |
+| `404` | Stored delivery not found | `WebhookReplayErrorResponse` |
+| `409` | Destination changed, approval mismatch or duplicate replay | `WebhookReplayErrorResponse` |
+| `410` | Approval or payload retention expired | `WebhookReplayErrorResponse` |
+| `429` | Replay rate limit exceeded | `WebhookReplayErrorResponse` |
+| `502` | Destination rejected the replay or was unreachable | `WebhookReplayErrorResponse` |
+
+---
+
 ### Tag: MobilePush
 
 #### `POST /api/mobile/push/subscribe`<a id="post--api-mobile-push-subscribe"></a>
@@ -789,3 +823,9 @@ Subscribe a device to receive campaign milestone push notifications.
 | `SuccessMessage` | `object` | Properties: `success, message` |
 | `MobilePushSubscription` | `object` | Properties: `id, subscriberAddress, campaignId, endpoint, keys, deviceType, enabledMilestones` |
 | `VerificationAuditEntry` | `object` | Properties: `id, campaignId, activityType, actor, details, txHash, createdAt` |
+| `WebhookReplayRequest` | `object` | Properties: `action, subscriptionId, deliveryId, reason, approvalId` |
+| `WebhookReplayApproval` | `object` | Properties: `schemaVersion, approvalId, deliveryId, subscriptionId, accountId, operatorId, reason, destinationUrl, approvedAt, expiresAt, usedAt` |
+| `WebhookReplayPreview` | `object` | Properties: `schemaVersion, deliveryId, subscriptionId, accountId, event, destinationUrl, idempotencyKey, payloadRetained, retainedUntil, redactedPayload, redactedFields, signatureVersion, signatureTimestamp, reason` |
+| `WebhookReplayAuditRecord` | `object` | Properties: `schemaVersion, auditId, approvalId, deliveryId, idempotencyKey, subscriptionId, accountId, event, destinationUrl, operatorId, reason, outcome, errorCode, errorMessage, payloadPreview, redactedFields, signatureVersion, signatureTimestamp, replayedAt` |
+| `WebhookReplayResponse` | `object` | Properties: `success, preview, approval, audit` |
+| `WebhookReplayErrorResponse` | `object` | Properties: `success, error, code` |
