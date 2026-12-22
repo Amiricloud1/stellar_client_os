@@ -38,6 +38,8 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,json}\"",
     "check:bindings": "node scripts/check-bindings-drift.js",
+    "check:spec-compat": "node scripts/check-contract-spec-compat.js",
+    "check:spec-compat:write-baseline": "node scripts/check-contract-spec-compat.js --write-baseline",
     "generate": "node scripts/regenerate-types-from-wasm.js",
     "generate:wasm": "node scripts/regenerate-types-from-wasm.js",
     "generate:testnet": "node scripts/regenerate-types.js --network=testnet",

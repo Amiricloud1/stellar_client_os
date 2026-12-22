@@ -136,6 +136,11 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
 
   // ── Authenticated ─────────────────────────────────────────────────────────
   { path: '/api/me', policy: 'authenticated' },
+  { path: '/api/me/sessions', policy: 'authenticated' },
+  { path: '/api/me/sessions/:id', policy: 'authenticated' },
+  { path: '/api/me/wallets', policy: 'authenticated' },
+  { path: '/api/me/wallets/challenges', policy: 'authenticated' },
+  { path: '/api/me/wallets/challenges/verify', policy: 'authenticated' },
   { path: '/api/orders', policy: 'authenticated' },
   { path: '/api/orders/:id', policy: 'authenticated' },
   { path: '/api/notifications', policy: 'authenticated' },
@@ -147,6 +152,10 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
   // service layer; the policy boundary only requires a valid session.
   { path: '/api/campaigns/:id/exports', policy: 'authenticated' },
   { path: '/api/campaigns/:id/exports/:jobId', policy: 'authenticated' },
+  // Selective-disclosure donor receipts (issue #389). Issuance carries donor
+  // context; PUT verification is public and uses only the claim, issuer public
+  // key, expected audience, clock and revocation lists.
+  { path: '/api/campaigns/:id/selective-disclosure-receipt', policy: 'authenticated' },
 
   // ── Privileged ────────────────────────────────────────────────────────────
   { path: '/api/admin/users', policy: 'privileged', roles: DEFAULT_PRIVILEGED_ROLES },
