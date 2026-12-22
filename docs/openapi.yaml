@@ -1161,6 +1161,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VerificationAuditEntry'
+  /api/admin/api-consumers:
+    get:
+      tags: [Admin]
+      summary: List API consumer identities and tokens
+      operationId: listApiConsumers
+      description: |
+        Privileged admin listing of API consumer identities and verifier-safe
+        token metadata. Plaintext tokens and verifier hashes are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: API consumer identities with token metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [identities]
+                    properties:
+                      identities:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ApiConsumerIdentityWithTokens'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Admin]
+      summary: Manage API consumer identities and scoped access tokens
+      operationId: manageApiConsumers
+      description: |
+        Privileged admin actions for issue #384: create identities, issue scoped
+        tokens, rotate tokens with an overlap window, revoke tokens immediately,
+        and disable identities. Plaintext tokens are returned exactly once on
+        issuance/rotation and are stored only as SHA-256 verifier hashes.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiConsumerActionRequest'
+      responses:
+        '200':
+          description: Token revoked or identity disabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiConsumerMutationResult'
+        '201':
+          description: Identity created or token issued/rotated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiConsumerMutationResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Identity is disabled or the token was already rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiConsumerError'
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
   /api/me/wallets:
     get:
@@ -1344,6 +1421,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/GraphQLResponse'
+    Unauthorized:
+      description: Authentication credentials are missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: Required policy or service configuration is unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     RateLimitExceeded:
       description: Rate limit exceeded (Free Tier 100 req/day, Tier 1 1000 req/day, Tier 2 10k req/day)
       headers:
