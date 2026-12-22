@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCampaignImpactHistory } from "@/services/campaign-impact-history.service";
+import {
+  IMPACT_FIGURE_FIELD_PROVENANCE,
+  withFieldProvenance,
+} from "@/lib/api-field-provenance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,10 +48,13 @@ export async function GET(
     }
 
     return NextResponse.json(
-      {
-        success: true,
-        data: impactHistory,
-      },
+      withFieldProvenance(
+        {
+          success: true,
+          data: impactHistory,
+        },
+        IMPACT_FIGURE_FIELD_PROVENANCE,
+      ),
       {
         headers: {
           "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",

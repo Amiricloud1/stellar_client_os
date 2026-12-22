@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { offrampSettlementService } from "@/services/offramp-settlement.service";
 import type { PayoutStatus } from "@/types/offramp";
+import {
+  SETTLEMENT_STATUS_FIELD_PROVENANCE,
+  withFieldProvenance,
+} from "@/lib/api-field-provenance";
 
 const ReconcileRequestSchema = z.object({
   transactionReference: z.string().min(1, "transactionReference is required"),
@@ -18,13 +22,18 @@ const ReconcileRequestSchema = z.object({
  */
 export async function GET() {
   const delayed = offrampSettlementService.listDelayedSettlements();
-  return NextResponse.json({
-    success: true,
-    data: {
-      delayedCount: delayed.length,
-      delayedSettlements: delayed,
-    },
-  });
+  return NextResponse.json(
+    withFieldProvenance(
+      {
+        success: true,
+        data: {
+          delayedCount: delayed.length,
+          delayedSettlements: delayed,
+        },
+      },
+      SETTLEMENT_STATUS_FIELD_PROVENANCE,
+    ),
+  );
 }
 
 /**
@@ -54,10 +63,15 @@ export async function POST(req: NextRequest) {
       })
     );
 
-    return NextResponse.json({
-      success: true,
-      data: result,
-    });
+    return NextResponse.json(
+      withFieldProvenance(
+        {
+          success: true,
+          data: result,
+        },
+        SETTLEMENT_STATUS_FIELD_PROVENANCE,
+      ),
+    );
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : "Reconciliation failed";
     return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
