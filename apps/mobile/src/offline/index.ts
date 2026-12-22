@@ -14,6 +14,8 @@ import type { CampaignDetail, CampaignSummary } from "./types";
 import { OfflineWishlist } from "./wishlist";
 import { WishlistSyncQueue } from "./sync";
 import { IdempotentActionQueue } from "./actionQueue";
+import { type WalletHandoffStore, createWalletHandoffStore } from "./walletHandoff";
+import { FieldWorkSyncEngine } from "./fieldWorkSync";
 
 export * from "./storage";
 export * from "./types";
@@ -23,6 +25,8 @@ export * from "./sync";
 export * from "./encryptedStorage";
 export * from "./actionQueue";
 export * from "./conflictResolution";
+export * from "./walletHandoff";
+export * from "./fieldWorkSync";
 
 export interface OfflineServices {
   cache: CampaignCache<CampaignSummary[], CampaignDetail>;
@@ -30,6 +34,8 @@ export interface OfflineServices {
   wishlist: OfflineWishlist;
   queue: WishlistSyncQueue;
   actionQueue: IdempotentActionQueue;
+  walletHandoffStore?: WalletHandoffStore;
+  fieldWorkSync?: FieldWorkSyncEngine;
 }
 
 let services: OfflineServices | null = null;
@@ -59,6 +65,8 @@ export function getOfflineServices(storage?: KeyValueStorage): OfflineServices {
       wishlist,
       queue: new WishlistSyncQueue(resolved),
       actionQueue: new IdempotentActionQueue(resolved),
+      walletHandoffStore: createWalletHandoffStore(resolved),
+      fieldWorkSync: new FieldWorkSyncEngine(resolved),
     };
   }
   return services;

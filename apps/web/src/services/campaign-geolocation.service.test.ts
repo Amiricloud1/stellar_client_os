@@ -5,8 +5,10 @@ import {
   countSitesByRegion,
   countTreesBySpecies,
   distributeTreeCount,
+  filterPlantingSites,
   getActivePlantingSites,
   getCampaignPlantingSites,
+  getPlantingSiteFilterOptions,
   isValidGpsPoint,
   parseTreeSpecies,
   summarizePlantingSites,
@@ -149,6 +151,75 @@ describe("campaign geolocation service", () => {
 
     expect(countTreesBySpecies(sites)).toEqual([{ species: "Unknown", count: 120 }]);
     expect(countSitesByRegion(sites)).toEqual([{ region: "Unknown", count: 1 }]);
+  });
+
+  it("filters planting sites by species, region, status and search case-insensitively", () => {
+    const sites = getCampaignPlantingSites([
+      buildCampaign({
+        id: "camp-a",
+        name: "Amazon Restore",
+        status: "ACTIVE",
+        region: "South America",
+        location: "Manaus",
+        treeSpecies: "Mahogany, Cedar",
+        gpsLocations: [{ latitude: -3.4, longitude: -62.2 }],
+      }),
+      buildCampaign({
+        id: "camp-b",
+        name: "Kenya Coast",
+        status: "DRAFT",
+        region: "Africa",
+        location: "Mombasa",
+        treeSpecies: "Mangrove",
+        gpsLocations: [{ latitude: -4.0, longitude: 39.6 }],
+      }),
+    ]);
+
+    expect(filterPlantingSites(sites, { species: "mangrove" }).map((s) => s.campaignId)).toEqual(["camp-b"]);
+    expect(filterPlantingSites(sites, { region: "south america" }).map((s) => s.campaignId)).toEqual(["camp-a"]);
+    expect(filterPlantingSites(sites, { status: "draft" }).map((s) => s.campaignId)).toEqual(["camp-b"]);
+    expect(filterPlantingSites(sites, { search: "manaus" }).map((s) => s.campaignId)).toEqual(["camp-a"]);
+    expect(filterPlantingSites(sites, { search: "CEDAR" }).map((s) => s.campaignId)).toEqual(["camp-a"]);
+  });
+
+  it("returns an empty list when no planting sites match filters", () => {
+    const sites = getCampaignPlantingSites([
+      buildCampaign({
+        gpsLocations: [{ latitude: 1, longitude: 1 }],
+        treeSpecies: "Oak",
+        region: "Africa",
+      }),
+    ]);
+
+    expect(filterPlantingSites(sites, { search: "missing" })).toEqual([]);
+    expect(filterPlantingSites([], { status: "ACTIVE" })).toEqual([]);
+  });
+
+  it("returns sorted unique filter options without mutating input", () => {
+    const sites = getCampaignPlantingSites([
+      buildCampaign({
+        id: "camp-a",
+        status: "ACTIVE",
+        region: "Africa",
+        treeSpecies: "Mangrove, Oak",
+        gpsLocations: [{ latitude: 1, longitude: 1 }],
+      }),
+      buildCampaign({
+        id: "camp-b",
+        status: "DRAFT",
+        region: "Asia",
+        treeSpecies: "Oak, Teak",
+        gpsLocations: [{ latitude: 2, longitude: 2 }],
+      }),
+    ]);
+    const original = structuredClone(sites);
+
+    expect(getPlantingSiteFilterOptions(sites)).toEqual({
+      species: ["Mangrove", "Oak", "Teak"],
+      regions: ["Africa", "Asia"],
+      statuses: ["ACTIVE", "DRAFT"],
+    });
+    expect(sites).toEqual(original);
   });
 });
 

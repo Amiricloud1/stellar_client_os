@@ -97,6 +97,8 @@ export interface PlantingSitesMapProps {
   stats?: PlantingSitesStats;
   className?: string;
   isLoading?: boolean;
+  selectedSiteId?: string;
+  onSiteSelect?: (siteId: string) => void;
 }
 
 /**
@@ -111,6 +113,8 @@ export function PlantingSitesMap({
   stats,
   className = "",
   isLoading,
+  selectedSiteId,
+  onSiteSelect,
 }: PlantingSitesMapProps) {
   const speciesCounts = useMemo(
     () => stats?.speciesCounts ?? [],
@@ -127,6 +131,8 @@ export function PlantingSitesMap({
           sites={sites}
           className={className}
           isLoading={isLoading}
+          selectedSiteId={selectedSiteId}
+          onSiteSelect={onSiteSelect}
         />
         {!isLoading && <SpeciesLegend speciesCounts={speciesCounts} />}
       </div>

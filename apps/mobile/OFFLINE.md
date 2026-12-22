@@ -365,3 +365,67 @@ every change touching `apps/mobile/`.
 > dependency manifest. The mobile `typecheck`/`test` scripts therefore scope to
 > the pure offline modules. Add the React Native toolchain (or a Jest preset) if
 > you want component-level tests too.
+
+---
+
+## Wallet handoff recovery (issue #371)
+
+`src/offline/walletHandoff.ts` persists non-secret wallet-app handoff context so a mobile callback can be resumed after process restart.
+
+### Record schema (versioned)
+
+`schemaVersion: 1` (rejects unsupported versions). Persisted fields only:
+
+- `handoffId` (bounded id, required)
+- `schemaVersion`
+- `account` (validated non-empty string, bounded)
+- `network` (validated non-empty string, bounded)
+- `operation` (validated non-empty string, bounded)
+- `callbackUrl` / `returnUrl` (optional, validated `https`/`http`/`fundable` URL, bounded length)
+- `createdAt`, `expiresAt` (injected clock)
+- `status`: `pending | resumed | cancelled | expired | failed`
+- `originScreen` / `context` (optional, bounded metadata; string key/value only)
+
+No secrets are stored (no signatures, tokens, private keys, seed phrases, or wallet secrets). Sensitive values must not be placed in `context`.
+
+### Validation / errors
+
+Parse/operation results use discriminated unions with error codes:
+`missing | corrupt | unsupported-version | expired | invalid-account | invalid-network | invalid-operation | invalid-callback | account-mismatch | network-mismatch | operation-mismatch | cancelled | not-pending`.
+
+Invalid/missing IDs, malformed URLs, out-of-bounds fields, or corrupt stored JSON fail safely.
+
+### Lifecycle
+
+- `createWalletHandoff` validates and persists a pending record. Same `handoffId` + same payload is idempotent (returns existing record, `deduped: true`); same id with different payload is rejected.
+- `resumeWalletHandoff` requires expected `{account, network, operation}`. It rejects expired/cancelled/mismatched context, marks expired records as `expired`, and marks a valid pending record as `resumed` exactly once.
+- Duplicate callback/resume after success returns the existing resumed context with `duplicate: true` (no state change).
+- Callback loss/process death: pending records remain in storage and can be resumed by a new store instance over the same `KeyValueStorage`.
+- `cancelWalletHandoff` marks pending records `cancelled`; cancelled records cannot resume.
+- `clearWalletHandoffs` removes stored records (e.g. account switch/logout flow as appropriate).
+
+### Bounds / storage
+
+Records are bounded (`maxRecords`, default 8; newest kept) with bounded string lengths and context size. Storage/clock are injectable for deterministic tests (`createMemoryStorage`, fixed clock).
+
+---
+
+## Field-work synchronization (issue #374)
+
+`src/offline/fieldWorkSync.ts` stores offline field-work edits and generates field-level conflict previews before any remote overwrite.
+
+### Record schema
+
+`FieldWorkRecord<T>` contains `id`, `revision`, `baseVersion`, `updatedAt`, `updatedBy`, optional `deleted`, and the JSON-serializable `fields` map. `computeFieldWorkIdempotencyKey(record)` deterministically derives `fw1.*` keys from the record id, revision, author, and canonical field digest. No random IDs are used.
+
+### Conflict review
+
+`buildFieldWorkConflictPreview(local, remote, options)` compares both records against a shared base and returns `FieldConflict` entries with local/remote values. Remote deletion and changed permissions are explicit conflict fields. `requiresReview` is true whenever any conflict exists; `applyFieldWorkResolution(preview, choices)` throws until every conflict field has a `local` or `remote` choice.
+
+`FieldWorkSyncEngine` persists pending records, seen idempotency keys, remote deletions, applied keys, and partial-batch progress. `sync(batch, remote)` returns per-record outcomes (`applied`, `conflict`, `deleted`, `permission-denied`, `duplicate`, `skipped`) plus `remainingPendingIds`. Conflicting records stay pending and expose a preview via `review(recordId, choices)`. Authorization failures (401/403) and 404 apply errors are reported without silently overwriting data.
+
+### Recovery guarantees
+
+- Duplicate syncs are detected from persisted idempotency keys; remote apply is not retried for already-applied records.
+- A new engine instance over the same `KeyValueStorage` resumes pending records and partial batches after process restart.
+- Seen-key history is bounded (`maxSeenKeys`, default 100). Storage and clock are injectable for deterministic tests.

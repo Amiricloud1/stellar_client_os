@@ -130,3 +130,14 @@ pnpm --filter @fundable/web build-storybook
 ```
 
 This executes `apps/web/scripts/build-storybook.mjs`, which validates `.storybook/main.js` and `.storybook/preview.js` stylesheet imports, verifies that every core component defines `Default`, `Loading`, `Empty`, `Error`, `Disabled`, and `Success` stories, copies static assets from `public/`, emits `storybook-static/` (`index.html`, `iframe.html`, `index.json`, `stories.json`, `project.json`, `styles.css`), and verifies the resulting build artifacts.
+
+---
+
+## 5. Campaign Planting Sites Accessible Discovery
+
+The planting-sites explorer (`/campaigns/planting-sites`) provides a synchronized map and table view backed by the same filtered `CampaignPlantingSite[]` data.
+
+- **Pure filters (`src/services/campaign-geolocation.service.ts`)**: `PlantingSiteDiscoveryFilters` and `filterPlantingSites(sites, filters)` support case-insensitive `species` match, case-insensitive exact `region`/`status` match, and case-insensitive `search` across campaign name, location, region, and species. `getPlantingSiteFilterOptions(sites)` returns sorted unique option lists. Helpers do not mutate input arrays.
+- **Table/list (`src/components/modules/campaign/geolocation/PlantingSitesTable.tsx`)**: semantic table with caption/column headers, campaign links, coordinates, raised/goal, and native per-row select buttons (`aria-label`, `aria-pressed`, visible focus ring). Selected rows expose `aria-selected`; loading/empty states use `role="status"` with `aria-live`; a polite count announces result size.
+- **Map sync (`PlantingSitesMap.tsx`, `PlantingSitesMapView.tsx`)**: optional `selectedSiteId`/`onSiteSelect` props highlight the selected marker and select on marker click. Popup includes a native "Select this site" action when selection is enabled.
+- **Page behavior (`app/(overview)/campaigns/planting-sites/page.tsx`)**: owns filter/selection/view-mode state, applies one filtered dataset to both views, supports Both/Map/Table modes (map unmounted in Table mode), and restores focus to the selected table control after map/filter-driven selection changes when the table is visible.
