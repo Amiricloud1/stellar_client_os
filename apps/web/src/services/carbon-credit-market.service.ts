@@ -1,19 +1,18 @@
 /**
- * Campaign Carbon Credit Secondary Market — issue #960 (v1)
+ * Campaign Carbon Credit Secondary Market (v1) + settlement escrow (issue #351).
  *
  * Sponsors earn carbon credits (1 credit = 1 tonne CO2e) when a campaign's
- * impact is verified. This service lets them list those credits for sale and
- * lets other participants buy them.
+ * impact is verified. Sellers list credits for sale; listing moves quantity from
+ * available balance into listing escrow. Buyers authorize a purchase which moves
+ * credits into a trade settlement escrow (separating payment authorization from
+ * final delivery). Delivery is confirmed only with proof-of-transfer before the
+ * deadline; cancellation/refund is allowed only by policy and never after delivery.
  *
- * - Credits are tracked per (holder, campaign): credits from different
- *   campaigns are not fungible, so every listing and trade names its campaign.
- * - Listing a quantity moves it from the seller's available balance into
- *   escrow; cancelling a listing returns whatever has not sold.
- * - Purchases can partially fill a listing. Each trade records the gross
- *   price, the platform fee and the seller's proceeds.
- *
- * v1 keeps the order book and balances in memory and records settlement
- * amounts; moving the payment asset on-chain is left to the settlement layer.
+ * Invariants:
+ * - credits are fungible only within (holder, campaign)
+ * - available + listingEscrowed + settlementEscrowed == issued - retired (per holding)
+ * - a trade settles credits exactly once; duplicate delivery/refund is rejected
+ * - refunds/cancellations cannot occur after delivery confirmation
  */
 
 import { randomUUID } from "crypto";
@@ -21,12 +20,17 @@ import { applyBps, formatAmount, parseAmount } from "@/lib/decimal-amount";
 
 /** Platform fee taken from each trade's gross price: 250 bps = 2.5%. */
 export const PLATFORM_FEE_BPS = 250;
+/** Default window to provide delivery proof after payment authorization. */
+export const DEFAULT_DELIVERY_DEADLINE_MS = 24 * 60 * 60 * 1000;
 
 export interface CreditBalance {
   holder: string;
   campaignId: string;
   available: number;
+  /** Credits reserved by open listings. */
   escrowed: number;
+  /** Credits reserved in authorized-but-not-delivered trades. */
+  settlementEscrowed: number;
 }
 
 export type ListingStatus = "open" | "filled" | "cancelled";
@@ -45,6 +49,22 @@ export interface CreditListing {
   updatedAt: string;
 }
 
+export type TradeSettlementStatus =
+  | "payment_authorized"
+  | "delivery_confirmed"
+  | "settled"
+  | "cancelled"
+  | "refunded"
+  | "expired";
+
+export interface DeliveryProof {
+  provider: string;
+  reference: string;
+  proofHash: string;
+  submittedAt: string;
+  metadata?: Record<string, string>;
+}
+
 export interface CreditTrade {
   id: string;
   listingId: string;
@@ -57,6 +77,17 @@ export interface CreditTrade {
   grossAmount: string;
   platformFee: string;
   sellerProceeds: string;
+  status: TradeSettlementStatus;
+  paymentAuthorizedAt: string;
+  deliveryDeadlineAt: string;
+  paymentReference?: string;
+  deliveryProof?: DeliveryProof;
+  deliveredAt?: string;
+  settledAt?: string;
+  cancelledAt?: string;
+  refundedAt?: string;
+  resolutionReason?: string;
+  /** Back-compat alias for paymentAuthorizedAt. */
   executedAt: string;
 }
 
@@ -81,6 +112,27 @@ export interface ListingFilter {
   status?: ListingStatus;
 }
 
+export interface PurchaseInput {
+  listingId: string;
+  buyer: string;
+  quantity: number;
+  paymentReference: string;
+  /** Optional override for deterministic tests/policies; defaults to service deadline window. */
+  deliveryDeadlineAt?: string;
+}
+
+export interface ConfirmDeliveryInput {
+  tradeId: string;
+  actor: string;
+  proof: Omit<DeliveryProof, "submittedAt"> & { submittedAt?: string };
+}
+
+export interface ResolveTradeInput {
+  tradeId: string;
+  actor: string;
+  reason: string;
+}
+
 export type CarbonMarketErrorCode =
   | "INVALID_INPUT"
   | "INSUFFICIENT_CREDITS"
@@ -88,7 +140,16 @@ export type CarbonMarketErrorCode =
   | "LISTING_NOT_OPEN"
   | "NOT_LISTING_OWNER"
   | "SELF_TRADE"
-  | "INSUFFICIENT_LISTING_QUANTITY";
+  | "INSUFFICIENT_LISTING_QUANTITY"
+  | "TRADE_NOT_FOUND"
+  | "NOT_TRADE_PARTICIPANT"
+  | "INVALID_TRADE_STATE"
+  | "DELIVERY_PROOF_REQUIRED"
+  | "DUPLICATE_DELIVERY_NOTICE"
+  | "DELIVERY_DEADLINE_PASSED"
+  | "DELIVERY_DEADLINE_NOT_REACHED"
+  | "REFUND_NOT_ALLOWED"
+  | "RECONCILIATION_MISMATCH";
 
 export class CarbonMarketError extends Error {
   constructor(message: string, public readonly code: CarbonMarketErrorCode) {
@@ -103,19 +164,45 @@ function assertQuantity(quantity: number): void {
   }
 }
 
+function assertNonEmpty(value: string, field: string): string {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new CarbonMarketError(`${field} is required`, "INVALID_INPUT");
+  }
+  return value.trim();
+}
+
+function parseIsoDate(value: string, field: string): number {
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) throw new CarbonMarketError(`${field} must be an ISO date`, "INVALID_INPUT");
+  return ms;
+}
+
 interface Holding {
   available: number;
   escrowed: number;
+  settlementEscrowed: number;
   /** Most recent vintage issued for this holding; listings inherit it. */
   vintage: number;
+}
+
+export interface TradeReconciliation {
+  tradeId: string;
+  ok: boolean;
+  issues: string[];
+  holding: CreditBalance;
+  trade: CreditTrade;
 }
 
 export class CarbonCreditMarketService {
   private readonly holdings = new Map<string, Holding>();
   private readonly listings = new Map<string, CreditListing>();
   private readonly trades: CreditTrade[] = [];
+  private readonly tradesById = new Map<string, CreditTrade>();
 
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  constructor(
+    private readonly now: () => Date = () => new Date(),
+    private readonly deliveryDeadlineMs: number = DEFAULT_DELIVERY_DEADLINE_MS,
+  ) {}
 
   /** Credits a holder with credits earned from a verified campaign. */
   issueCredits(input: IssueCreditsInput): CreditBalance {
@@ -212,33 +299,53 @@ export class CarbonCreditMarketService {
     return listing;
   }
 
-  purchase(listingId: string, buyer: string, quantity: number): CreditTrade {
-    assertQuantity(quantity);
-    const listing = this.getListing(listingId);
+  /**
+   * Authorizes a purchase and escrows credits for settlement. Credits are NOT
+   * delivered to the buyer until delivery proof is confirmed.
+   */
+  purchase(listingId: string, buyer: string, quantity: number, paymentReference = "legacy"): CreditTrade {
+    return this.authorizePurchase({ listingId, buyer, quantity, paymentReference });
+  }
+
+  authorizePurchase(input: PurchaseInput): CreditTrade {
+    assertQuantity(input.quantity);
+    const paymentReference = assertNonEmpty(input.paymentReference, "paymentReference");
+    const listing = this.getListing(input.listingId);
     if (listing.status !== "open") {
       throw new CarbonMarketError("Listing is no longer open", "LISTING_NOT_OPEN");
     }
-    if (listing.seller === buyer) {
+    if (listing.seller === input.buyer) {
       throw new CarbonMarketError("Sellers cannot buy their own listing", "SELF_TRADE");
     }
-    if (quantity > listing.remaining) {
+    if (input.quantity > listing.remaining) {
       throw new CarbonMarketError(
         `Only ${listing.remaining} credits remain on this listing`,
         "INSUFFICIENT_LISTING_QUANTITY",
       );
     }
 
-    const gross = parseAmount(listing.pricePerCredit) * BigInt(quantity);
+    const now = this.now();
+    const nowIso = now.toISOString();
+    const deadlineIso = input.deliveryDeadlineAt
+      ? new Date(parseIsoDate(input.deliveryDeadlineAt, "deliveryDeadlineAt")).toISOString()
+      : new Date(now.getTime() + this.deliveryDeadlineMs).toISOString();
+    if (Date.parse(deadlineIso) <= now.getTime()) {
+      throw new CarbonMarketError("deliveryDeadlineAt must be in the future", "INVALID_INPUT");
+    }
+
+    const gross = parseAmount(listing.pricePerCredit) * BigInt(input.quantity);
     const fee = applyBps(gross, PLATFORM_FEE_BPS);
 
-    this.holding(listing.seller, listing.campaignId).escrowed -= quantity;
-    const buyerHolding = this.holding(buyer, listing.campaignId);
-    buyerHolding.available += quantity;
-    buyerHolding.vintage = Math.max(buyerHolding.vintage, listing.vintage);
+    const sellerHolding = this.holding(listing.seller, listing.campaignId);
+    if (sellerHolding.escrowed < input.quantity) {
+      throw new CarbonMarketError("Listing escrow is insufficient for purchase", "RECONCILIATION_MISMATCH");
+    }
+    // Move credits from listing escrow into settlement escrow pending delivery.
+    sellerHolding.escrowed -= input.quantity;
+    sellerHolding.settlementEscrowed += input.quantity;
 
-    const executedAt = this.now().toISOString();
-    listing.remaining -= quantity;
-    listing.updatedAt = executedAt;
+    listing.remaining -= input.quantity;
+    listing.updatedAt = nowIso;
     if (listing.remaining === 0) listing.status = "filled";
 
     const trade: CreditTrade = {
@@ -246,17 +353,158 @@ export class CarbonCreditMarketService {
       listingId: listing.id,
       campaignId: listing.campaignId,
       seller: listing.seller,
-      buyer,
-      quantity,
+      buyer: input.buyer,
+      quantity: input.quantity,
       pricePerCredit: listing.pricePerCredit,
       asset: listing.asset,
       grossAmount: formatAmount(gross),
       platformFee: formatAmount(fee),
       sellerProceeds: formatAmount(gross - fee),
-      executedAt,
+      status: "payment_authorized",
+      paymentAuthorizedAt: nowIso,
+      deliveryDeadlineAt: deadlineIso,
+      paymentReference,
+      executedAt: nowIso,
     };
     this.trades.push(trade);
+    this.tradesById.set(trade.id, trade);
     return trade;
+  }
+
+  getTrade(tradeId: string): CreditTrade {
+    const trade = this.tradesById.get(tradeId);
+    if (!trade) throw new CarbonMarketError("Trade not found", "TRADE_NOT_FOUND");
+    return trade;
+  }
+
+  /**
+   * Confirms delivery with proof of transfer and settles credits to the buyer.
+   * Duplicate notices are rejected deterministically.
+   */
+  confirmDelivery(input: ConfirmDeliveryInput): CreditTrade {
+    const trade = this.getTrade(input.tradeId);
+    if (input.actor !== trade.seller && input.actor !== trade.buyer) {
+      throw new CarbonMarketError("Only trade participants can confirm delivery", "NOT_TRADE_PARTICIPANT");
+    }
+    if (trade.status === "delivery_confirmed" || trade.status === "settled") {
+      throw new CarbonMarketError("Delivery has already been confirmed for this trade", "DUPLICATE_DELIVERY_NOTICE");
+    }
+    if (trade.status !== "payment_authorized") {
+      throw new CarbonMarketError(`Trade cannot be delivered from status ${trade.status}`, "INVALID_TRADE_STATE");
+    }
+    const now = this.now();
+    if (now.getTime() > Date.parse(trade.deliveryDeadlineAt)) {
+      throw new CarbonMarketError("Delivery deadline has passed; trade must be cancelled/refunded", "DELIVERY_DEADLINE_PASSED");
+    }
+
+    const proof: DeliveryProof = {
+      provider: assertNonEmpty(input.proof.provider, "proof.provider"),
+      reference: assertNonEmpty(input.proof.reference, "proof.reference"),
+      proofHash: assertNonEmpty(input.proof.proofHash, "proof.proofHash"),
+      submittedAt: input.proof.submittedAt
+        ? new Date(parseIsoDate(input.proof.submittedAt, "proof.submittedAt")).toISOString()
+        : now.toISOString(),
+      ...(input.proof.metadata ? { metadata: input.proof.metadata } : {}),
+    };
+
+    const sellerHolding = this.holding(trade.seller, trade.campaignId);
+    if (sellerHolding.settlementEscrowed < trade.quantity) {
+      throw new CarbonMarketError("Settlement escrow is insufficient for delivery", "RECONCILIATION_MISMATCH");
+    }
+    sellerHolding.settlementEscrowed -= trade.quantity;
+    const buyerHolding = this.holding(trade.buyer, trade.campaignId);
+    buyerHolding.available += trade.quantity;
+    buyerHolding.vintage = Math.max(buyerHolding.vintage, this.listingVintage(trade.listingId));
+
+    trade.deliveryProof = proof;
+    trade.deliveredAt = now.toISOString();
+    trade.settledAt = trade.deliveredAt;
+    trade.status = "settled";
+    return trade;
+  }
+
+  /**
+   * Cancels an authorized trade and refunds escrowed credits to the seller.
+   * Allowed only before delivery and only by buyer (anytime before delivery) or
+   * seller after the delivery deadline.
+   */
+  cancelTrade(input: ResolveTradeInput): CreditTrade {
+    const trade = this.getTrade(input.tradeId);
+    if (input.actor !== trade.seller && input.actor !== trade.buyer) {
+      throw new CarbonMarketError("Only trade participants can cancel a trade", "NOT_TRADE_PARTICIPANT");
+    }
+    if (trade.status === "delivery_confirmed" || trade.status === "settled") {
+      throw new CarbonMarketError("Delivered trades cannot be cancelled or refunded", "REFUND_NOT_ALLOWED");
+    }
+    if (trade.status === "cancelled" || trade.status === "refunded" || trade.status === "expired") {
+      throw new CarbonMarketError(`Trade is already ${trade.status}`, "INVALID_TRADE_STATE");
+    }
+    if (trade.status !== "payment_authorized") {
+      throw new CarbonMarketError(`Trade cannot be cancelled from status ${trade.status}`, "INVALID_TRADE_STATE");
+    }
+
+    const now = this.now();
+    const deadlinePassed = now.getTime() > Date.parse(trade.deliveryDeadlineAt);
+    if (input.actor === trade.seller && !deadlinePassed) {
+      throw new CarbonMarketError("Seller cannot cancel before delivery deadline", "DELIVERY_DEADLINE_NOT_REACHED");
+    }
+
+    this.refundTradeToSeller(trade, assertNonEmpty(input.reason, "reason"), now.toISOString(), deadlinePassed ? "expired" : "cancelled");
+    return trade;
+  }
+
+  /** Marks an overdue authorized trade as expired/refunded. Deterministic and idempotent-safe via state checks. */
+  expireTrade(tradeId: string, reason = "delivery deadline passed"): CreditTrade {
+    const trade = this.getTrade(tradeId);
+    if (trade.status === "settled" || trade.status === "delivery_confirmed") {
+      throw new CarbonMarketError("Delivered trades cannot expire", "INVALID_TRADE_STATE");
+    }
+    if (trade.status === "cancelled" || trade.status === "refunded" || trade.status === "expired") {
+      return trade;
+    }
+    const now = this.now();
+    if (now.getTime() <= Date.parse(trade.deliveryDeadlineAt)) {
+      throw new CarbonMarketError("Delivery deadline has not passed", "DELIVERY_DEADLINE_NOT_REACHED");
+    }
+    this.refundTradeToSeller(trade, assertNonEmpty(reason, "reason"), now.toISOString(), "expired");
+    return trade;
+  }
+
+  reconcileTrade(tradeId: string): TradeReconciliation {
+    const trade = this.getTrade(tradeId);
+    const issues: string[] = [];
+    const sellerHolding = this.holding(trade.seller, trade.campaignId);
+    const buyerHolding = this.holding(trade.buyer, trade.campaignId);
+
+    if (parseAmount(trade.grossAmount) !== parseAmount(trade.pricePerCredit) * BigInt(trade.quantity)) {
+      issues.push("gross amount does not match quantity * unit price");
+    }
+    const expectedFee = applyBps(parseAmount(trade.grossAmount), PLATFORM_FEE_BPS);
+    if (parseAmount(trade.platformFee) !== expectedFee) issues.push("platform fee mismatch");
+    if (parseAmount(trade.sellerProceeds) !== parseAmount(trade.grossAmount) - expectedFee) {
+      issues.push("seller proceeds mismatch");
+    }
+    if ((trade.status === "settled") && !trade.deliveryProof) issues.push("settled trade missing delivery proof");
+    if ((trade.status === "settled") && !trade.settledAt) issues.push("settled trade missing settlement timestamp");
+    if ((trade.status === "cancelled" || trade.status === "refunded" || trade.status === "expired") && !trade.resolutionReason) {
+      issues.push("resolved trade missing reason");
+    }
+    if (trade.status === "payment_authorized") {
+      // Credits must still be in seller settlement escrow.
+      if (sellerHolding.settlementEscrowed < 0) issues.push("negative seller settlement escrow");
+    }
+    if (trade.status === "settled" && buyerHolding.available < 0) issues.push("negative buyer balance");
+    if (sellerHolding.available < 0 || sellerHolding.escrowed < 0 || sellerHolding.settlementEscrowed < 0) {
+      issues.push("negative seller holding state");
+    }
+
+    return {
+      tradeId,
+      ok: issues.length === 0,
+      issues,
+      holding: this.toBalance(trade.seller, trade.campaignId, sellerHolding),
+      trade,
+    };
   }
 
   /** Trade history, newest first, optionally for one campaign or participant. */
@@ -270,6 +518,34 @@ export class CarbonCreditMarketService {
       .reverse();
   }
 
+  private refundTradeToSeller(
+    trade: CreditTrade,
+    reason: string,
+    at: string,
+    status: "cancelled" | "expired" | "refunded",
+  ): void {
+    const sellerHolding = this.holding(trade.seller, trade.campaignId);
+    if (sellerHolding.settlementEscrowed < trade.quantity) {
+      throw new CarbonMarketError("Settlement escrow is insufficient for refund", "RECONCILIATION_MISMATCH");
+    }
+    sellerHolding.settlementEscrowed -= trade.quantity;
+    sellerHolding.available += trade.quantity;
+    trade.status = status;
+    trade.resolutionReason = reason;
+    if (status === "expired") {
+      trade.refundedAt = at;
+      trade.cancelledAt = at;
+    } else if (status === "refunded") {
+      trade.refundedAt = at;
+    } else {
+      trade.cancelledAt = at;
+    }
+  }
+
+  private listingVintage(listingId: string): number {
+    return this.listings.get(listingId)?.vintage ?? 0;
+  }
+
   private key(holder: string, campaignId: string): string {
     return `${holder}:${campaignId}`;
   }
@@ -278,14 +554,20 @@ export class CarbonCreditMarketService {
     const key = this.key(holder, campaignId);
     let holding = this.holdings.get(key);
     if (!holding) {
-      holding = { available: 0, escrowed: 0, vintage: 0 };
+      holding = { available: 0, escrowed: 0, settlementEscrowed: 0, vintage: 0 };
       this.holdings.set(key, holding);
     }
     return holding;
   }
 
   private toBalance(holder: string, campaignId: string, holding: Holding): CreditBalance {
-    return { holder, campaignId, available: holding.available, escrowed: holding.escrowed };
+    return {
+      holder,
+      campaignId,
+      available: holding.available,
+      escrowed: holding.escrowed,
+      settlementEscrowed: holding.settlementEscrowed,
+    };
   }
 }
 

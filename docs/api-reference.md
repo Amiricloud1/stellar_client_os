@@ -67,6 +67,8 @@ The API is versioned via the `info.version` field and the top-level
 | `PATCH` | [`/api/campaigns/{id}`](#patch--api-campaigns-id-) | `Campaigns` | Update campaign metadata, status, or impact totals |
 | `GET` | [`/api/campaigns/{id}/export`](#get--api-campaigns-id-export) | `Campaigns` | Download sponsor or impact report as CSV |
 | `GET` | [`/api/campaigns/{id}/impact`](#get--api-campaigns-id-impact) | `Campaigns` | Query historical campaign ecological impact over time |
+| `POST` | [`/api/campaigns/{id}/selective-disclosure-receipt`](#post--api-campaigns-id-selective-disclosure-receipt) | `Certificates` | Issue a selective-disclosure donor receipt claim |
+| `PUT` | [`/api/campaigns/{id}/selective-disclosure-receipt`](#put--api-campaigns-id-selective-disclosure-receipt) | `Certificates` | Verify a selective-disclosure donor receipt claim |
 | `POST` | [`/api/certificates`](#post--api-certificates) | `Certificates` | Generate a contribution receipt or invoice |
 | `POST` | [`/api/compile`](#post--api-compile) | `Compilation` | Compile Soroban Rust source to WebAssembly |
 | `GET` | [`/api/extract-addresses`](#get--api-extract-addresses) | `Compilation` | Extract Stellar addresses from replies to an X post |
@@ -81,6 +83,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/webhooks/subscriptions`](#post--api-webhooks-subscriptions) | `Webhooks` | Register a webhook subscription |
 | `DELETE` | [`/api/webhooks/subscriptions/{id}`](#delete--api-webhooks-subscriptions-id-) | `Webhooks` | Delete a webhook subscription |
 | `POST` | [`/api/webhooks/trigger`](#post--api-webhooks-trigger) | `Webhooks` | Dispatch a webhook event |
+| `POST` | [`/api/webhooks/replay`](#post--api-webhooks-replay) | `Webhooks` | Request or execute a webhook delivery replay |
 | `POST` | [`/api/mobile/push/subscribe`](#post--api-mobile-push-subscribe) | `MobilePush` | Register mobile push subscription |
 | `DELETE` | [`/api/mobile/push/subscribe`](#delete--api-mobile-push-subscribe) | `MobilePush` | Unregister mobile push subscription |
 | `GET` | [`/api/mobile/push/subscribe`](#get--api-mobile-push-subscribe) | `MobilePush` | Get subscriptions for a wallet |
@@ -88,8 +91,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/mobile/push/notify`](#post--api-mobile-push-notify) | `MobilePush` | Dispatch milestone push notification |
 | `GET` | [`/api/campaigns/{id}/verification-audit`](#get--api-campaigns-id-verification-audit) | `CampaignAudit` | Retrieve immutable campaign verification audit trail |
 | `POST` | [`/api/campaigns/{id}/verification-audit`](#post--api-campaigns-id-verification-audit) | `CampaignAudit` | Log verification activity |
-| `GET` | [`/api/admin/api-consumers`](#get--api-admin-api-consumers) | `Admin` | List API consumer identities and tokens |
-| `POST` | [`/api/admin/api-consumers`](#post--api-admin-api-consumers) | `Admin` | Manage API consumer identities and scoped access tokens |
+| `GET` | [`/api/read-consistency`](#get--api-read-consistency) | `ReadConsistency` | List read consistency contracts and endpoint routing table |
 
 ## API Reference by Resource
 
@@ -270,6 +272,70 @@ variables (defaults: velocity 0.4, engagement 0.3, completion 0.3).
 ---
 
 ### Tag: Certificates
+
+#### `POST /api/campaigns/{id}/selective-disclosure-receipt`<a id="post--api-campaigns-id-selective-disclosure-receipt"></a>
+
+**Summary:** Issue a selective-disclosure donor receipt claim
+
+**Operation ID:** `issueSelectiveDisclosureClaim`  
+
+Issue a signed, minimal public proof of a contribution. Private inputs
+(donorRef, evidence) never appear in the response; the claim carries only
+explicitly disclosed allowlisted fields, an opaque per-campaign scope,
+an evidence commitment, audience and expiry.
+
+##### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | - |
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`SelectiveDisclosureIssueRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `201` | Signed selective-disclosure claim | `object` |
+| `400` | Invalid inputs, forbidden disclosed field or malformed payload | `Error` |
+| `503` | Issuance is not configured (fail closed) | `Error` |
+
+---
+
+#### `PUT /api/campaigns/{id}/selective-disclosure-receipt`<a id="put--api-campaigns-id-selective-disclosure-receipt"></a>
+
+**Summary:** Verify a selective-disclosure donor receipt claim
+
+**Operation ID:** `verifySelectiveDisclosureClaim`  
+
+Public verification using only the claim, the issuer public key, the
+expected audience, the clock and revocation lists. Verification does not
+read private donor account data. A malformed claim is a successful
+verification answer with `verified: false` and an explicit code.
+
+##### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | - |
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`SelectiveDisclosureVerificationRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Verification result (valid or invalid claim) | `SelectiveDisclosureVerificationResult` |
+| `400` | Missing claim or audience | `Error` |
+| `503` | Verification is not configured (fail closed) | `Error` |
+
+---
 
 #### `POST /api/certificates`<a id="post--api-certificates"></a>
 
@@ -596,6 +662,39 @@ Intended for testing and administrative event dispatch.
 
 ---
 
+#### `POST /api/webhooks/replay`<a id="post--api-webhooks-replay"></a>
+
+**Summary:** Request or execute a webhook delivery replay
+
+**Operation ID:** `replayWebhookDelivery`  
+
+Privileged two-step replay flow. Requires `Authorization: Bearer <ADMIN_API_KEY>`,
+an `X-Operator-Id` listed in `WEBHOOK_REPLAY_OPERATORS`, and the `webhooks:replay`
+scope for the delivery's owning account. `action: request` returns a redacted
+payload preview plus a single-use approval. `action: execute` consumes the approval,
+preserves the original delivery identity and appends an audit record.
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`WebhookReplayRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Redacted preview with approval, or execution audit record | `WebhookReplayResponse` |
+| `400` | Missing reason or invalid request | `WebhookReplayErrorResponse` |
+| `401` | Missing or invalid admin bearer token | `Error` |
+| `403` | Operator lacks replay scope, account access or a valid approval | `WebhookReplayErrorResponse` |
+| `404` | Stored delivery not found | `WebhookReplayErrorResponse` |
+| `409` | Destination changed, approval mismatch or duplicate replay | `WebhookReplayErrorResponse` |
+| `410` | Approval or payload retention expired | `WebhookReplayErrorResponse` |
+| `429` | Replay rate limit exceeded | `WebhookReplayErrorResponse` |
+| `502` | Destination rejected the replay or was unreachable | `WebhookReplayErrorResponse` |
+
+---
+
 ### Tag: MobilePush
 
 #### `POST /api/mobile/push/subscribe`<a id="post--api-mobile-push-subscribe"></a>
@@ -747,54 +846,24 @@ Subscribe a device to receive campaign milestone push notifications.
 
 ---
 
-### Tag: Admin
+### Tag: ReadConsistency
 
-#### `GET /api/admin/api-consumers`<a id="get--api-admin-api-consumers"></a>
+#### `GET /api/read-consistency`<a id="get--api-read-consistency"></a>
 
-**Summary:** List API consumer identities and tokens
+**Summary:** List read consistency contracts and endpoint routing table
 
-**Operation ID:** `listApiConsumers`  
+**Operation ID:** `getReadConsistencyPolicy`  
 
-Privileged admin listing of API consumer identities and verifier-safe
-token metadata. Plaintext tokens and verifier hashes are never returned.
-
-##### Responses
-
-| Status Code | Description | Schema |
-| :--- | :--- | :--- |
-| `200` | API consumer identities with token metadata | `object` |
-| `401` | Authentication credentials are missing or invalid | `Error` |
-| `503` | Required policy or service configuration is unavailable | `Error` |
-
----
-
-#### `POST /api/admin/api-consumers`<a id="post--api-admin-api-consumers"></a>
-
-**Summary:** Manage API consumer identities and scoped access tokens
-
-**Operation ID:** `manageApiConsumers`  
-
-Privileged admin actions for issue #384: create identities, issue scoped
-tokens, rotate tokens with an overlap window, revoke tokens immediately,
-and disable identities. Plaintext tokens are returned exactly once on
-issuance/rotation and are stored only as SHA-256 verifier hashes.
-
-##### Request Body
-
-- **Content-Type:** `application/json`
-- **Schema:** [`ApiConsumerActionRequest`](#components)
+Returns the declared read consistency classes (`strong`, `bounded-stale`,
+`eventual`), their replica eligibility, replication lag bounds, settlement
+confirmation rules, response header names, and the endpoint-to-class mapping.
+Replica topology, hostnames, credentials, and live lag data are not returned.
 
 ##### Responses
 
 | Status Code | Description | Schema |
 | :--- | :--- | :--- |
-| `200` | Token revoked or identity disabled | `object` |
-| `201` | Identity created or token issued/rotated | `object` |
-| `400` | Request validation failed | `Error` |
-| `401` | Authentication credentials are missing or invalid | `Error` |
-| `404` | The requested resource was not found | `Error` |
-| `409` | Identity is disabled or the token was already rotated | `ApiConsumerError` |
-| `503` | Required policy or service configuration is unavailable | `Error` |
+| `200` | Read consistency policy | `ReadConsistencyPolicy` |
 
 ---
 
@@ -842,10 +911,7 @@ issuance/rotation and are stored only as SHA-256 verifier hashes.
 | `SuccessMessage` | `object` | Properties: `success, message` |
 | `MobilePushSubscription` | `object` | Properties: `id, subscriberAddress, campaignId, endpoint, keys, deviceType, enabledMilestones` |
 | `VerificationAuditEntry` | `object` | Properties: `id, campaignId, activityType, actor, details, txHash, createdAt` |
-| `ApiConsumerIdentity` | `object` | Properties: `id, owner, name, description, status, createdAt, updatedAt, tokenIds, rotationHistory` |
-| `ApiConsumerRotationHistoryEntry` | `object` | Properties: `id, tokenId, action, actor, at, reason, previousTokenId, replacementTokenId` |
-| `ApiConsumerTokenMetadata` | `object` | Verifier-safe token metadata. Never contains plaintext or verifier hashes. |
-| `ApiConsumerIdentityWithTokens` | `object` | Properties: `-` |
-| `ApiConsumerMutationResult` | `object` | Properties: `identity, token, tokenMetadata` |
-| `ApiConsumerError` | `object` | Properties: `error` |
-| `ApiConsumerActionRequest` | `object` | Properties: `action, actor, owner, name, description, consumerId, tokenId, label, scopes, networks, rateClass, expiresAt, ttlMs, overlapMs, reason` |
+| `SelectiveDisclosureIssueRequest` | `object` | Properties: `donorRef, evidence, audience, consentId, disclose, issuedAt, expiresAt, ttlMs, claimId` |
+| `SelectiveDisclosureClaim` | `object` | Properties: `schemaVersion, claimId, issuer, keyId, algorithm, audience, issuedAt, expiresAt, consentId, campaignScope, evidenceCommitment, disclosedFields, disclosed, signature` |
+| `SelectiveDisclosureVerificationRequest` | `object` | Properties: `claim, audience, expectedCampaignScope` |
+| `SelectiveDisclosureVerificationResult` | `object` | Properties: `success, verified, code, reason, claimId, issuer, keyId, audience, consentId, campaignScope, evidenceCommitment, disclosedFields, disclosed` |

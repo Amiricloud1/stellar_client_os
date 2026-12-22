@@ -1,4 +1,8 @@
 import { donationService, DonationErrorCode } from "@/services/campaign-donation.service";
+import {
+  DONATION_TOTAL_FIELD_PROVENANCE,
+  withFieldProvenance,
+} from "@/lib/api-field-provenance";
 
 export const runtime = "nodejs";
 
@@ -57,5 +61,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return Response.json(donationService.getSummary(id));
+  return Response.json(
+    withFieldProvenance(donationService.getSummary(id), DONATION_TOTAL_FIELD_PROVENANCE),
+  );
 }

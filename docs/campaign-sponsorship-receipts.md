@@ -184,3 +184,12 @@ pnpm --filter @fundable/web test
 * `apps/web/src/app/api/campaigns/[id]/sponsorship-receipt/route.test.ts` —
   both handlers end to end, including the campaign-id mismatch, malformed
   payloads, and the `502` path.
+
+## Selective-disclosure proofs
+
+For public proof sharing without exposing a donor's wallet, identity or
+unrelated transaction history, see
+[`docs/selective-disclosure-receipts.md`](selective-disclosure-receipts.md)
+(issue #389). It defines the signed minimal claim format, explicit disclosed
+field allowlist, audience/expiry/consent-revocation checks and cross-campaign
+correlation limits.
