@@ -136,6 +136,11 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
 
   // ── Authenticated ─────────────────────────────────────────────────────────
   { path: '/api/me', policy: 'authenticated' },
+  { path: '/api/me/sessions', policy: 'authenticated' },
+  { path: '/api/me/sessions/:id', policy: 'authenticated' },
+  { path: '/api/me/wallets', policy: 'authenticated' },
+  { path: '/api/me/wallets/challenges', policy: 'authenticated' },
+  { path: '/api/me/wallets/challenges/verify', policy: 'authenticated' },
   { path: '/api/orders', policy: 'authenticated' },
   { path: '/api/orders/:id', policy: 'authenticated' },
   { path: '/api/notifications', policy: 'authenticated' },

@@ -24,11 +24,6 @@ export const CONTRACT_BINDING_MAP = [
     srcDir: path.resolve(contractsRoot, "planter", "src"),
     generatedDir: path.resolve(sdkRoot, "src/generated/planter"),
   },
-  {
-    contract: "campaign-funding",
-    srcDir: path.resolve(contractsRoot, "campaign-funding", "src"),
-    generatedDir: path.resolve(sdkRoot, "src/generated/campaign-funding"),
-  },
 ];
 
 export function getLatestMtime(dirPath) {

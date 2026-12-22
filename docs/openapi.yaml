@@ -1003,6 +1003,113 @@ paths:
               schema:
                 $ref: '#/components/schemas/VerificationAuditEntry'
 
+  /api/me/wallets:
+    get:
+      tags: [Users]
+      summary: List linked wallets for the authenticated subject
+      description: |
+        Returns subject-scoped linked Stellar wallet records. Includes a canonical
+        primary-wallet flag. Optional `includeAudit=true` returns subject-scoped
+        wallet-link audit events with no secrets/signatures.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - in: header
+          name: x-subject-id
+          required: true
+          schema: { type: string }
+          description: Authenticated subject identifier (current session auth boundary).
+        - in: query
+          name: includeAudit
+          required: false
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: Linked wallets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletLinkListResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/me/wallets/challenges:
+    post:
+      tags: [Users]
+      summary: Issue a wallet-link challenge
+      description: |
+        Issues a time-bounded, nonce-bearing challenge message for address linking,
+        unlinking, or primary-wallet selection. The client signs the returned
+        message with the target Stellar wallet to prove control.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - in: header
+          name: x-subject-id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletLinkChallengeRequest'
+      responses:
+        '201':
+          description: Challenge issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletLinkChallengeResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/me/wallets/challenges/verify:
+    post:
+      tags: [Users]
+      summary: Verify a wallet-link challenge
+      description: |
+        Verifies a signed challenge and applies the requested action atomically.
+        Challenges are single-use and replay-protected; invalid/expired proofs fail closed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - in: header
+          name: x-subject-id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletLinkVerifyRequest'
+      responses:
+        '200':
+          description: Challenge verified and action applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletLinkVerifyResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410':
+          description: Challenge expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     apiKeyAuth:
@@ -1686,4 +1793,119 @@ components:
         actor: { type: string }
         details: { type: string }
         txHash: { type: string }
+
+    LinkedWallet:
+      type: object
+      required: [address, network, status, isPrimary, linkedAt, lastVerifiedAt]
+      properties:
+        address:
+          type: string
+          description: Stellar public wallet address (G...).
+        network: { type: string }
+        status:
+          type: string
+          enum: [linked, unlinked]
+        isPrimary:
+          type: boolean
+          description: Canonical primary wallet for the subject (at most one linked primary).
+        linkedAt: { type: string, format: date-time }
+        unlinkedAt: { type: string, format: date-time, nullable: true }
+        lastVerifiedAt: { type: string, format: date-time }
+
+    WalletLinkAuditEvent:
+      type: object
+      required: [id, subjectId, address, action, at]
+      properties:
+        id: { type: string }
+        subjectId: { type: string }
+        address: { type: string }
+        action:
+          type: string
+          enum: [challenge_issued, linked, link_rejected, unlinked, unlink_rejected, primary_changed, primary_change_rejected]
+        at: { type: string, format: date-time }
+        challengeId: { type: string }
+        details:
+          type: object
+          additionalProperties: true
+          description: Non-sensitive audit metadata (no signatures/secrets).
+
+    WalletLinkListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [wallets]
+          properties:
+            wallets:
+              type: array
+              items: { $ref: '#/components/schemas/LinkedWallet' }
+            audit:
+              type: array
+              items: { $ref: '#/components/schemas/WalletLinkAuditEvent' }
+
+    WalletLinkChallengeRequest:
+      type: object
+      required: [action, address]
+      properties:
+        action:
+          type: string
+          enum: [link, unlink, set_primary]
+        address:
+          type: string
+          description: Stellar public wallet address to prove control of.
+        network:
+          type: string
+          default: stellar
+
+    WalletLinkChallenge:
+      type: object
+      required: [id, subjectId, address, network, action, nonce, message, issuedAt, expiresAt, status, attemptCount]
+      properties:
+        id: { type: string }
+        subjectId: { type: string }
+        address: { type: string }
+        network: { type: string }
+        action: { type: string, enum: [link, unlink, set_primary] }
+        nonce: { type: string }
+        message:
+          type: string
+          description: Deterministic message to sign with the wallet private key.
+        issuedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        status: { type: string, enum: [pending, verified, expired, failed] }
+        attemptCount: { type: integer, minimum: 0 }
+
+    WalletLinkChallengeResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [challenge]
+          properties:
+            challenge: { $ref: '#/components/schemas/WalletLinkChallenge' }
+
+    WalletLinkVerifyRequest:
+      type: object
+      required: [challengeId, signature]
+      properties:
+        challengeId: { type: string }
+        signature:
+          type: string
+          description: Base64 ed25519 signature of the challenge message.
+        publicKey:
+          type: string
+          description: Optional; must match challenge address when provided.
+
+    WalletLinkVerifyResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [challenge]
+          properties:
+            challenge: { $ref: '#/components/schemas/WalletLinkChallenge' }
+            wallet: { $ref: '#/components/schemas/LinkedWallet' }
         createdAt: { type: string, format: date-time }
