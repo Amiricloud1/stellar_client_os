@@ -68,6 +68,8 @@ The API is versioned via the `info.version` field and the top-level
 | `GET` | [`/api/campaigns/{id}/freshness`](#get--api-campaigns-id-freshness) | `Campaigns` | Get campaign details with read-model freshness metadata |
 | `GET` | [`/api/campaigns/{id}/export`](#get--api-campaigns-id-export) | `Campaigns` | Download sponsor or impact report as CSV |
 | `GET` | [`/api/campaigns/{id}/impact`](#get--api-campaigns-id-impact) | `Campaigns` | Query historical campaign ecological impact over time |
+| `POST` | [`/api/campaigns/{id}/selective-disclosure-receipt`](#post--api-campaigns-id-selective-disclosure-receipt) | `Certificates` | Issue a selective-disclosure donor receipt claim |
+| `PUT` | [`/api/campaigns/{id}/selective-disclosure-receipt`](#put--api-campaigns-id-selective-disclosure-receipt) | `Certificates` | Verify a selective-disclosure donor receipt claim |
 | `POST` | [`/api/certificates`](#post--api-certificates) | `Certificates` | Generate a contribution receipt or invoice |
 | `POST` | [`/api/compile`](#post--api-compile) | `Compilation` | Compile Soroban Rust source to WebAssembly |
 | `GET` | [`/api/extract-addresses`](#get--api-extract-addresses) | `Compilation` | Extract Stellar addresses from replies to an X post |
@@ -82,6 +84,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/webhooks/subscriptions`](#post--api-webhooks-subscriptions) | `Webhooks` | Register a webhook subscription |
 | `DELETE` | [`/api/webhooks/subscriptions/{id}`](#delete--api-webhooks-subscriptions-id-) | `Webhooks` | Delete a webhook subscription |
 | `POST` | [`/api/webhooks/trigger`](#post--api-webhooks-trigger) | `Webhooks` | Dispatch a webhook event |
+| `POST` | [`/api/webhooks/replay`](#post--api-webhooks-replay) | `Webhooks` | Request or execute a webhook delivery replay |
 | `POST` | [`/api/mobile/push/subscribe`](#post--api-mobile-push-subscribe) | `MobilePush` | Register mobile push subscription |
 | `DELETE` | [`/api/mobile/push/subscribe`](#delete--api-mobile-push-subscribe) | `MobilePush` | Unregister mobile push subscription |
 | `GET` | [`/api/mobile/push/subscribe`](#get--api-mobile-push-subscribe) | `MobilePush` | Get subscriptions for a wallet |
@@ -89,6 +92,7 @@ The API is versioned via the `info.version` field and the top-level
 | `POST` | [`/api/mobile/push/notify`](#post--api-mobile-push-notify) | `MobilePush` | Dispatch milestone push notification |
 | `GET` | [`/api/campaigns/{id}/verification-audit`](#get--api-campaigns-id-verification-audit) | `CampaignAudit` | Retrieve immutable campaign verification audit trail |
 | `POST` | [`/api/campaigns/{id}/verification-audit`](#post--api-campaigns-id-verification-audit) | `CampaignAudit` | Log verification activity |
+| `GET` | [`/api/read-consistency`](#get--api-read-consistency) | `ReadConsistency` | List read consistency contracts and endpoint routing table |
 
 ## API Reference by Resource
 
@@ -299,6 +303,70 @@ indexer state and reorganization corrections.
 ---
 
 ### Tag: Certificates
+
+#### `POST /api/campaigns/{id}/selective-disclosure-receipt`<a id="post--api-campaigns-id-selective-disclosure-receipt"></a>
+
+**Summary:** Issue a selective-disclosure donor receipt claim
+
+**Operation ID:** `issueSelectiveDisclosureClaim`  
+
+Issue a signed, minimal public proof of a contribution. Private inputs
+(donorRef, evidence) never appear in the response; the claim carries only
+explicitly disclosed allowlisted fields, an opaque per-campaign scope,
+an evidence commitment, audience and expiry.
+
+##### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | - |
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`SelectiveDisclosureIssueRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `201` | Signed selective-disclosure claim | `object` |
+| `400` | Invalid inputs, forbidden disclosed field or malformed payload | `Error` |
+| `503` | Issuance is not configured (fail closed) | `Error` |
+
+---
+
+#### `PUT /api/campaigns/{id}/selective-disclosure-receipt`<a id="put--api-campaigns-id-selective-disclosure-receipt"></a>
+
+**Summary:** Verify a selective-disclosure donor receipt claim
+
+**Operation ID:** `verifySelectiveDisclosureClaim`  
+
+Public verification using only the claim, the issuer public key, the
+expected audience, the clock and revocation lists. Verification does not
+read private donor account data. A malformed claim is a successful
+verification answer with `verified: false` and an explicit code.
+
+##### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | - |
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`SelectiveDisclosureVerificationRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Verification result (valid or invalid claim) | `SelectiveDisclosureVerificationResult` |
+| `400` | Missing claim or audience | `Error` |
+| `503` | Verification is not configured (fail closed) | `Error` |
+
+---
 
 #### `POST /api/certificates`<a id="post--api-certificates"></a>
 
@@ -625,6 +693,39 @@ Intended for testing and administrative event dispatch.
 
 ---
 
+#### `POST /api/webhooks/replay`<a id="post--api-webhooks-replay"></a>
+
+**Summary:** Request or execute a webhook delivery replay
+
+**Operation ID:** `replayWebhookDelivery`  
+
+Privileged two-step replay flow. Requires `Authorization: Bearer <ADMIN_API_KEY>`,
+an `X-Operator-Id` listed in `WEBHOOK_REPLAY_OPERATORS`, and the `webhooks:replay`
+scope for the delivery's owning account. `action: request` returns a redacted
+payload preview plus a single-use approval. `action: execute` consumes the approval,
+preserves the original delivery identity and appends an audit record.
+
+##### Request Body
+
+- **Content-Type:** `application/json`
+- **Schema:** [`WebhookReplayRequest`](#components)
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Redacted preview with approval, or execution audit record | `WebhookReplayResponse` |
+| `400` | Missing reason or invalid request | `WebhookReplayErrorResponse` |
+| `401` | Missing or invalid admin bearer token | `Error` |
+| `403` | Operator lacks replay scope, account access or a valid approval | `WebhookReplayErrorResponse` |
+| `404` | Stored delivery not found | `WebhookReplayErrorResponse` |
+| `409` | Destination changed, approval mismatch or duplicate replay | `WebhookReplayErrorResponse` |
+| `410` | Approval or payload retention expired | `WebhookReplayErrorResponse` |
+| `429` | Replay rate limit exceeded | `WebhookReplayErrorResponse` |
+| `502` | Destination rejected the replay or was unreachable | `WebhookReplayErrorResponse` |
+
+---
+
 ### Tag: MobilePush
 
 #### `POST /api/mobile/push/subscribe`<a id="post--api-mobile-push-subscribe"></a>
@@ -776,6 +877,27 @@ Subscribe a device to receive campaign milestone push notifications.
 
 ---
 
+### Tag: ReadConsistency
+
+#### `GET /api/read-consistency`<a id="get--api-read-consistency"></a>
+
+**Summary:** List read consistency contracts and endpoint routing table
+
+**Operation ID:** `getReadConsistencyPolicy`  
+
+Returns the declared read consistency classes (`strong`, `bounded-stale`,
+`eventual`), their replica eligibility, replication lag bounds, settlement
+confirmation rules, response header names, and the endpoint-to-class mapping.
+Replica topology, hostnames, credentials, and live lag data are not returned.
+
+##### Responses
+
+| Status Code | Description | Schema |
+| :--- | :--- | :--- |
+| `200` | Read consistency policy | `ReadConsistencyPolicy` |
+
+---
+
 ## Components Schemas<a id="components"></a>
 
 | Schema | Type | Description / Properties |
@@ -820,6 +942,7 @@ Subscribe a device to receive campaign milestone push notifications.
 | `SuccessMessage` | `object` | Properties: `success, message` |
 | `MobilePushSubscription` | `object` | Properties: `id, subscriberAddress, campaignId, endpoint, keys, deviceType, enabledMilestones` |
 | `VerificationAuditEntry` | `object` | Properties: `id, campaignId, activityType, actor, details, txHash, createdAt` |
-| `CampaignFreshnessReport` | `object` | Authoritative read-model freshness metadata for campaign details. |
-| `CampaignFieldFreshness` | `object` | Properties: `field, source, confirmed, freshness, ledgerSequence, observationTime, ageMs, lagLedgers, reason` |
-| `CampaignReorgFreshness` | `object` | Properties: `detectedAt, divergedFromLedger, correctedAt, correctedByLedger, affectsObservation` |
+| `SelectiveDisclosureIssueRequest` | `object` | Properties: `donorRef, evidence, audience, consentId, disclose, issuedAt, expiresAt, ttlMs, claimId` |
+| `SelectiveDisclosureClaim` | `object` | Properties: `schemaVersion, claimId, issuer, keyId, algorithm, audience, issuedAt, expiresAt, consentId, campaignScope, evidenceCommitment, disclosedFields, disclosed, signature` |
+| `SelectiveDisclosureVerificationRequest` | `object` | Properties: `claim, audience, expectedCampaignScope` |
+| `SelectiveDisclosureVerificationResult` | `object` | Properties: `success, verified, code, reason, claimId, issuer, keyId, audience, consentId, campaignScope, evidenceCommitment, disclosedFields, disclosed` |

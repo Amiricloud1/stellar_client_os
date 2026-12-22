@@ -32,7 +32,24 @@ Regenerate the SDK's generated contract clients from the current local contract 
 pnpm --filter @fundable/sdk generate
 ```
 
-The script builds the SDK contracts with `stellar contract build --optimize`, then runs `stellar contract bindings typescript --wasm` into `src/generated/payment-stream` and `src/generated/distributor`.
+The script builds the SDK contracts with `stellar contract build --optimize`, then runs `stellar contract bindings typescript --wasm` into `src/generated/*`.
+
+## Contract Spec Compatibility Checks
+
+Generated bindings are guarded by a versioned compatibility baseline at `packages/sdk/contract-spec-baselines/baseline.json`.
+
+```bash
+# Compare generated bindings against the reviewed baseline (CI gate)
+pnpm --filter @fundable/sdk check:spec-compat
+
+# Refresh the baseline after an intentional, reviewed interface change
+pnpm --filter @fundable/sdk check:spec-compat:write-baseline
+```
+
+The check classifies drift as **additive** (new methods/optional args/new error codes/new exported types/fields) or **breaking** (removed or changed methods, args, return types, error meanings, type fields, or spec entries; removed contracts).
+
+- **Additive-only drift**: allowed after review; refresh the baseline and bump SDK minor version per release policy.
+- **Breaking drift**: CI fails. Requires an explicit baseline update in the same reviewed PR and a major SDK version bump/release notes.
 
 ## Address Support
 
