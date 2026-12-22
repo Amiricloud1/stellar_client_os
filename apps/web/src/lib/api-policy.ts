@@ -164,6 +164,8 @@ export const ROUTE_POLICIES: readonly RoutePolicyEntry[] = [
   // Audited operator webhook redelivery (issue #230). Each manual attempt is
   // recorded; only privileged operators may trigger a redelivery.
   { path: '/api/admin/webhooks/:id/redeliver', policy: 'privileged', roles: DEFAULT_PRIVILEGED_ROLES },
+  // Webhook delivery replay with redaction and approval gates (issue #386).
+  { path: '/api/webhooks/replay', policy: 'privileged', roles: DEFAULT_PRIVILEGED_ROLES },
   // Canary rollout control (issue #282). Rehearsal, promotion, evaluation, and
   // rollback are privileged operator actions and are recorded in the
   // controller's audit history.

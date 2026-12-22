@@ -891,6 +891,82 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/webhooks/replay:
+    post:
+      tags: [Webhooks]
+      summary: Request or execute a webhook delivery replay
+      operationId: replayWebhookDelivery
+      description: |
+        Privileged two-step replay flow. Requires `Authorization: Bearer <ADMIN_API_KEY>`,
+        an `X-Operator-Id` listed in `WEBHOOK_REPLAY_OPERATORS`, and the `webhooks:replay`
+        scope for the delivery's owning account. `action: request` returns a redacted
+        payload preview plus a single-use approval. `action: execute` consumes the approval,
+        preserves the original delivery identity and appends an audit record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookReplayRequest'
+      responses:
+        '200':
+          description: Redacted preview with approval, or execution audit record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayResponse'
+        '400':
+          description: Missing reason or invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+        '401':
+          description: Missing or invalid admin bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Operator lacks replay scope, account access or a valid approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+        '404':
+          description: Stored delivery not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+        '409':
+          description: Destination changed, approval mismatch or duplicate replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+        '410':
+          description: Approval or payload retention expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+        '429':
+          description: Replay rate limit exceeded
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+        '502':
+          description: Destination rejected the replay or was unreachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReplayErrorResponse'
+
   /api/mobile/push/subscribe:
     post:
       tags: [MobilePush]
