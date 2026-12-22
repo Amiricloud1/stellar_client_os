@@ -9,7 +9,13 @@ const AREA_DIRECTORIES = {
   mobile: "apps/mobile",
   sdk: "packages/sdk",
 };
-const PACKAGE_CHECKS = ["build", "test", "typecheck", "test:consumers"];
+const PACKAGE_CHECKS = [
+  "build",
+  "test",
+  "typecheck",
+  "test:consumers",
+  "check:spec-compat",
+];
 const SOURCE_FILE = /\.(?:cjs|js|jsx|mjs|ts|tsx|json)$/;
 const ROOT_WIDE_FILES = new Set([
   "package.json",

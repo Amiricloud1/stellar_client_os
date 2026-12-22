@@ -404,3 +404,26 @@ Existing subscription records without this field are treated as `"pending"`.
 They will be challenged on first access and delivery remains blocked until they
 complete verification, preserving the existing authorization, privacy, and
 accounting invariants.
+
+---
+
+## 🔁 Operator Delivery Replay (issue #386)
+
+Operators can safely replay a stored delivery through a two-step, privileged
+flow: request a replay to receive a redacted payload preview and a single-use
+approval, then execute the approved replay.
+
+```
+POST /api/webhooks/replay  { action: "request", subscriptionId, deliveryId, reason }
+POST /api/webhooks/replay  { action: "execute", subscriptionId, deliveryId, reason, approvalId }
+```
+
+Replay requires the `webhooks:replay` scope for the delivery's owning account,
+a reason of 8–500 characters, a non-expired payload retention window, an
+unchanged destination URL, and stays within a sliding-window rate limit. The
+original delivery ID, idempotency key, signature inputs and payload are
+preserved so subscribers de-duplicate replayed events. Every execution attempt
+appends an audit record with only a redacted payload preview.
+
+See [`docs/webhooks/replay.md`](webhooks/replay.md) for the full API reference,
+redaction rules, error codes and audit record schema.

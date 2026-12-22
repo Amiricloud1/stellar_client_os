@@ -266,3 +266,14 @@ CI validates all suites described in this document:
 All suites are deterministic and independent of live funds. A failing suite
 blocks merge. Contributors should run the relevant suites locally before
 opening a pull request.
+
+---
+
+## 6. Field-level provenance metadata (#388)
+
+Financial and impact API responses include a `fieldProvenance` companion that
+classifies each value as `user_entered`, `indexed`, `contract_confirmed` or
+`derived`, without internal identifiers. See
+[`docs/api-field-provenance.md`](api-field-provenance.md) for the schema, stable
+donation/impact/settlement definitions, and the cache, pagination and report
+export rules.

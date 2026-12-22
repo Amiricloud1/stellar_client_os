@@ -8,9 +8,11 @@ export const dynamic = "force-dynamic";
 const PurchaseSchema = z.object({
   buyer: stellarAccount,
   quantity: z.number().int().positive(),
+  paymentReference: z.string().min(1).max(256).optional(),
+  deliveryDeadlineAt: z.string().datetime().optional(),
 });
 
-/** POST /api/carbon-credits/listings/:listingId/purchase — buy all or part of a listing. */
+/** POST /api/carbon-credits/listings/:listingId/purchase — authorize purchase into settlement escrow. */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ listingId: string }> },
@@ -18,11 +20,13 @@ export async function POST(
   const body = await parseBody(request, PurchaseSchema);
   if ("response" in body) return body.response;
   try {
-    const trade = getCarbonCreditMarketService().purchase(
-      (await params).listingId,
-      body.data.buyer,
-      body.data.quantity,
-    );
+    const trade = getCarbonCreditMarketService().authorizePurchase({
+      listingId: (await params).listingId,
+      buyer: body.data.buyer,
+      quantity: body.data.quantity,
+      paymentReference: body.data.paymentReference ?? "unreferenced",
+      deliveryDeadlineAt: body.data.deliveryDeadlineAt,
+    });
     return jsonResponse(trade, 201);
   } catch (error) {
     return errorResponse(error);
