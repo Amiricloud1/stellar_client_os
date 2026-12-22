@@ -248,6 +248,40 @@ paths:
               schema: { $ref: '#/components/schemas/Campaign' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/campaigns/{id}/freshness:
+    get:
+      tags: [Campaigns]
+      summary: Get campaign details with read-model freshness metadata
+      operationId: getCampaignFreshness
+      description: |
+        Returns the campaign details representation unchanged, with an additive
+        `freshness` section describing the authoritative source, ledger
+        sequence, observation time, age, lag, and freshness status for every
+        chain-derived campaign field. Clients can distinguish confirmed chain
+        state (`status`, `raisedAmount`, `sponsorCount`) from delayed
+        projections (`treeCount`, `co2Sequestration`), and can detect missing
+        indexer state and reorganization corrections.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - name: network
+          in: query
+          required: false
+          description: Network whose indexer state should be used. Defaults to the campaign's network.
+          schema: { type: string, enum: [testnet, mainnet] }
+      responses:
+        '200':
+          description: Campaign details with additive freshness metadata
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Campaign'
+                  - type: object
+                    required: [freshness]
+                    properties:
+                      freshness:
+                        $ref: '#/components/schemas/CampaignFreshnessReport'
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/campaigns/{id}/export:
     get:
       tags: [Campaigns]
