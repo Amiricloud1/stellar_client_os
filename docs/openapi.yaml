@@ -81,6 +81,8 @@ tags:
     description: Mobile push notification subscriptions and milestone delivery
   - name: CampaignAudit
     description: Immutable on-chain verification audit trail for campaigns
+  - name: ReadConsistency
+    description: Read consistency contracts and endpoint routing policy
 
 x-api-version: 1.0.0
 
@@ -1003,6 +1005,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/VerificationAuditEntry'
 
+  /api/read-consistency:
+    get:
+      tags: [ReadConsistency]
+      summary: List read consistency contracts and endpoint routing table
+      operationId: getReadConsistencyPolicy
+      description: |
+        Returns the declared read consistency classes (`strong`, `bounded-stale`,
+        `eventual`), their replica eligibility, replication lag bounds, settlement
+        confirmation rules, response header names, and the endpoint-to-class mapping.
+        Replica topology, hostnames, credentials, and live lag data are not returned.
+      responses:
+        '200':
+          description: Read consistency policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadConsistencyPolicy'
+
 components:
   securitySchemes:
     apiKeyAuth:
@@ -1687,3 +1707,82 @@ components:
         details: { type: string }
         txHash: { type: string }
         createdAt: { type: string, format: date-time }
+    ReadConsistencyContract:
+      type: object
+      required:
+        - class
+        - description
+        - replicaReadsAllowed
+        - maxReplicaLagMs
+        - requiresAuthoritativePrimary
+        - fallbackToPrimary
+        - settlementConfirmation
+      properties:
+        class:
+          type: string
+          enum: [strong, bounded-stale, eventual]
+        description:
+          type: string
+        replicaReadsAllowed:
+          type: boolean
+        maxReplicaLagMs:
+          type: integer
+          nullable: true
+          description: Maximum replica lag allowed in milliseconds; null means unbounded.
+        requiresAuthoritativePrimary:
+          type: boolean
+        fallbackToPrimary:
+          type: boolean
+        settlementConfirmation:
+          type: string
+          enum: [authoritative-primary-only, never]
+    ReadEndpointRoute:
+      type: object
+      required: [method, pattern, consistency, rationale]
+      properties:
+        method:
+          type: string
+          enum: [GET, HEAD]
+        pattern:
+          type: string
+          example: /api/settlements/:id/status
+        consistency:
+          type: string
+          enum: [strong, bounded-stale, eventual]
+        rationale:
+          type: string
+    ReadConsistencyHeaders:
+      type: object
+      properties:
+        consistencyClass:
+          type: string
+          example: X-Read-Consistency
+        servedByReplica:
+          type: string
+          example: X-Read-Served-By-Replica
+        region:
+          type: string
+          example: X-Read-Region
+        lagMs:
+          type: string
+          example: X-Read-Replica-Lag-Ms
+        authoritative:
+          type: string
+          example: X-Read-Authoritative
+        settlementConfirmation:
+          type: string
+          example: X-Settlement-Confirmation
+    ReadConsistencyPolicy:
+      type: object
+      required: [classes, endpoints, headers]
+      properties:
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadConsistencyContract'
+        endpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadEndpointRoute'
+        headers:
+          $ref: '#/components/schemas/ReadConsistencyHeaders'
