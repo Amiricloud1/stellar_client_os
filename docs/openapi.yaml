@@ -1687,3 +1687,64 @@ components:
         details: { type: string }
         txHash: { type: string }
         createdAt: { type: string, format: date-time }
+    AnalyticsPrivacyConfig:
+      type: object
+      description: Configurable minimum cohort threshold and release mode (#387).
+      required: [minCohortSize, mode, coarsenBucketSize]
+      properties:
+        minCohortSize:
+          type: integer
+          minimum: 2
+          default: 5
+        mode:
+          type: string
+          enum: [suppress, coarsen]
+          default: suppress
+        coarsenBucketSize:
+          type: integer
+          minimum: 2
+          default: 5
+    PrivacyPreservingAggregateSegment:
+      type: object
+      description: A cohort segment after minimum-threshold enforcement (#387).
+      required: [key, status, reason, count, values, coarsened]
+      properties:
+        key: { type: string }
+        status:
+          type: string
+          enum: [released, suppressed, coarsened]
+        reason:
+          type: string
+          enum: [released, coarsened, below_min_cohort, complementary_suppression, reconstruction_risk]
+        count:
+          type: [integer, 'null']
+          description: Exact count when released, lower band bound when coarsened, or null when suppressed.
+        values:
+          type: [object, 'null']
+        coarsened: { type: boolean }
+        band: { type: string, example: '5-9' }
+    PrivacyPreservingAggregate:
+      type: object
+      description: Release-ready aggregate analytics after privacy enforcement (#387).
+      required: [segments, total, config, suppressedSegmentCount, releasedSegmentCount, coarsenedSegmentCount]
+      properties:
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrivacyPreservingAggregateSegment'
+        total:
+          type: object
+          required: [count, suppressed, coarsened, reason]
+          properties:
+            count: { type: [integer, 'null'] }
+            suppressed: { type: boolean }
+            coarsened: { type: boolean }
+            band: { type: string }
+            reason:
+              type: string
+              enum: [released, coarsened, below_min_cohort, complementary_suppression, reconstruction_risk]
+        config:
+          $ref: '#/components/schemas/AnalyticsPrivacyConfig'
+        suppressedSegmentCount: { type: integer, minimum: 0 }
+        releasedSegmentCount: { type: integer, minimum: 0 }
+        coarsenedSegmentCount: { type: integer, minimum: 0 }
