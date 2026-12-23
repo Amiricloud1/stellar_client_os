@@ -293,3 +293,12 @@ export * from "./utils/error-catalog.js";
 // Export recipes (issue #117)
 export * from "./recipes/index.js";
 export { type StellarNetwork as RecipeStellarNetwork } from "./recipes/index.js";
+
+// Export purpose-bound donation intents (issue #332)
+export * from "./donation-intent.js";
+
+// Export SEP-38 quote comparison and firm-quote expiry controls (issue #328)
+export * from "./sep38-quotes.js";
+
+// Export SEP-24 anchor deposit/withdrawal orchestration (issue #326)
+export * from "./sep24-orchestrator.js";

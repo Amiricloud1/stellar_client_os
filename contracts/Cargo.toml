@@ -18,6 +18,7 @@ members = [
     "sponsor-insurance",
     "campaign-diversity",
     "tax-deduction-certificate",
+    "protocol-treasury",
 ]
 
 [workspace.package]
