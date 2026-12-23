@@ -293,3 +293,15 @@ export * from "./utils/error-catalog.js";
 // Export recipes (issue #117)
 export * from "./recipes/index.js";
 export { type StellarNetwork as RecipeStellarNetwork } from "./recipes/index.js";
+
+// Export signed, expiring campaign sponsorship agreements (issue #336)
+export * from "./sponsorship-agreement.js";
+
+// Export campaign budget plans with milestone-level variance tracking (issue #339)
+export * from "./campaign-budget.js";
+
+// Export multi-beneficiary campaign payouts with contributor approval (issue #340)
+export * from "./multi-beneficiary-payout.js";
+
+// Export versioned ecological measurement methodologies for impact records (issue #344)
+export * from "./ecological-methodology.js";

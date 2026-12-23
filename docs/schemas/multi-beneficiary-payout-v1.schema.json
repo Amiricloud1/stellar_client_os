@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/multi-beneficiary-payout-v1.schema.json",
+  "title": "Multi-Beneficiary Campaign Payout Schedule v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "scheduleId",
+    "campaignId",
+    "version",
+    "quorumRequired",
+    "status",
+    "beneficiaries",
+    "approvals",
+    "auditLog"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "scheduleId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "quorumRequired": { "type": "integer", "minimum": 1 },
+    "status": {
+      "enum": ["draft", "approved", "executing", "completed", "partially_failed"]
+    },
+    "beneficiaries": { "type": "array" },
+    "approvals": { "type": "array" },
+    "snapshot": { "type": "object" },
+    "auditLog": { "type": "array" }
+  }
+}
