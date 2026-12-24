@@ -294,14 +294,14 @@ export * from "./utils/error-catalog.js";
 export * from "./recipes/index.js";
 export { type StellarNetwork as RecipeStellarNetwork } from "./recipes/index.js";
 
-// Export signed, expiring campaign sponsorship agreements (issue #336)
-export * from "./sponsorship-agreement.js";
+// Export SEP-6 transaction status adapter (issue #327)
+export * from "./sep6-settlement.js";
 
-// Export campaign budget plans with milestone-level variance tracking (issue #339)
-export * from "./campaign-budget.js";
+// Export SEP-41 token integration conformance suite (issue #329)
+export * from "./sep41-conformance.js";
 
-// Export multi-beneficiary campaign payouts with contributor approval (issue #340)
-export * from "./multi-beneficiary-payout.js";
+// Export recipient-claimed disbursements (issue #330)
+export * from "./claimable-disbursement.js";
 
-// Export versioned ecological measurement methodologies for impact records (issue #344)
-export * from "./ecological-methodology.js";
+// Export protocol fee sponsorship with explicit relayer budgets (issue #331)
+export * from "./fee-sponsorship.js";
