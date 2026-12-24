@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/sponsorship-agreement-v1.schema.json",
+  "title": "Campaign Sponsorship Agreement v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "agreementId",
+    "campaignId",
+    "version",
+    "sponsorAddress",
+    "pledgedAmount",
+    "fundedAmount",
+    "settledAmount",
+    "asset",
+    "matchingTerms",
+    "status",
+    "createdAt",
+    "expiresAt",
+    "authorization",
+    "amendmentHistory",
+    "settlementEvidence"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "agreementId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "sponsorAddress": { "type": "string", "minLength": 1 },
+    "pledgedAmount": { "type": "string", "pattern": "^[0-9]+$" },
+    "fundedAmount": { "type": "string", "pattern": "^[0-9]+$" },
+    "settledAmount": { "type": "string", "pattern": "^[0-9]+$" },
+    "asset": {
+      "type": "object",
+      "required": ["code"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "issuer": { "type": "string" }
+      }
+    },
+    "matchingTerms": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["fixed", "ratio", "milestone_gated"] },
+        "ratioBps": { "type": "integer", "minimum": 1 },
+        "capAmount": { "type": "string", "pattern": "^[0-9]+$" },
+        "requiredMilestoneIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "status": {
+      "enum": ["active", "partially_funded", "funded", "settled", "expired", "cancelled"]
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "authorization": {
+      "type": "object",
+      "required": ["signerAddress", "signature", "signedAt", "payloadHash"],
+      "properties": {
+        "signerAddress": { "type": "string" },
+        "signature": { "type": "string" },
+        "signedAt": { "type": "string", "format": "date-time" },
+        "payloadHash": { "type": "string" }
+      }
+    },
+    "amendmentHistory": { "type": "array" },
+    "settlementEvidence": { "type": "array" }
+  }
+}

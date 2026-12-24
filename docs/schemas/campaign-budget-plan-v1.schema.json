@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/campaign-budget-plan-v1.schema.json",
+  "title": "Campaign Budget Plan v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "planId",
+    "campaignId",
+    "version",
+    "currency",
+    "unit",
+    "source",
+    "approval",
+    "categories",
+    "milestoneAllocations",
+    "revisionHistory",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "planId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "currency": { "type": "string", "minLength": 1 },
+    "unit": { "type": "string", "minLength": 1 },
+    "source": { "enum": ["creator_estimate", "sponsor_approved", "audited_revision"] },
+    "approval": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["draft", "approved", "superseded"] },
+        "approvedBy": { "type": "string" },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "note": { "type": "string" }
+      }
+    },
+    "categories": { "type": "array" },
+    "milestoneAllocations": { "type": "array" },
+    "revisionHistory": { "type": "array" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

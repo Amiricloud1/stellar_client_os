@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/ecological-impact-record-v2.schema.json",
+  "title": "Ecological Impact Record v2",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "recordId",
+    "campaignId",
+    "metricType",
+    "rawInputValue",
+    "reportedValue",
+    "unit",
+    "methodologyId",
+    "methodologyVersion",
+    "methodologySnapshot",
+    "geographicScope",
+    "measurementDate",
+    "uncertainty",
+    "recordedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "2.0.0" },
+    "recordId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "metricType": {
+      "enum": ["trees_planted", "habitat_restored", "carbon_sequestered"]
+    },
+    "rawInputValue": { "type": "number", "minimum": 0 },
+    "reportedValue": { "type": "number", "minimum": 0 },
+    "unit": { "type": "string", "minLength": 1 },
+    "methodologyId": { "type": "string", "minLength": 1 },
+    "methodologyVersion": { "type": "string", "minLength": 1 },
+    "methodologySnapshot": { "type": "object" },
+    "geographicScope": {
+      "type": "object",
+      "required": ["countryCode", "regionCode"],
+      "properties": {
+        "countryCode": { "type": "string" },
+        "regionCode": { "type": "string" },
+        "biome": { "type": "string" },
+        "boundingBox": { "type": "object" }
+      }
+    },
+    "measurementDate": { "type": "string", "format": "date-time" },
+    "uncertainty": {
+      "type": "object",
+      "required": ["confidenceLevelPct", "lowerBound", "upperBound", "method"],
+      "properties": {
+        "confidenceLevelPct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "lowerBound": { "type": "number" },
+        "upperBound": { "type": "number" },
+        "standardError": { "type": "number" },
+        "method": {
+          "enum": ["monte_carlo", "ipcc_tier1", "ipcc_tier2", "field_sampling", "remote_sensing"]
+        }
+      }
+    },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "migratedFromLegacy": { "type": "boolean" }
+  }
+}
