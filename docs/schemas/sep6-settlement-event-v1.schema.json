@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/sep6-settlement-event-v1.schema.json",
+  "title": "SEP-6 Settlement Domain Event v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "sequence",
+    "anchorDomain",
+    "sep6TransactionId",
+    "rawStatus",
+    "status",
+    "sourceUpdatedAt",
+    "recordedAt",
+    "fingerprint"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "eventId": { "type": "string", "minLength": 1 },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "anchorDomain": { "type": "string", "minLength": 1 },
+    "sep6TransactionId": { "type": "string", "minLength": 1 },
+    "externalTransactionId": { "type": "string" },
+    "stellarTransactionId": { "type": "string" },
+    "rawStatus": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "pending_external",
+        "pending_anchor",
+        "pending_stellar",
+        "pending_trust",
+        "pending_user",
+        "pending_user_transfer_start",
+        "pending_user_transfer_complete",
+        "pending_customer_info_update",
+        "pending_transaction_info_update",
+        "incomplete",
+        "no_market",
+        "too_small",
+        "too_large",
+        "error",
+        "refunded",
+        "expired"
+      ]
+    },
+    "previousStatus": {
+      "type": ["string", "null"],
+      "enum": [
+        "INITIATED",
+        "PENDING_USER",
+        "PENDING_ANCHOR",
+        "SETTLING",
+        "SETTLED",
+        "FAILED",
+        "REFUNDED",
+        "EXPIRED",
+        null
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "INITIATED",
+        "PENDING_USER",
+        "PENDING_ANCHOR",
+        "SETTLING",
+        "SETTLED",
+        "FAILED",
+        "REFUNDED",
+        "EXPIRED"
+      ]
+    },
+    "amountIn": { "type": "string" },
+    "amountInAsset": { "type": "string" },
+    "amountOut": { "type": "string" },
+    "amountOutAsset": { "type": "string" },
+    "amountFee": { "type": "string" },
+    "sourceUpdatedAt": { "type": "string", "format": "date-time" },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "fingerprint": { "type": "string", "minLength": 1 },
+    "message": { "type": "string" }
+  },
+  "additionalProperties": false
+}
