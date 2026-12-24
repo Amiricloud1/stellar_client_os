@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/claimable-disbursement-v1.schema.json",
+  "title": "Claimable Disbursement Allocation v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "allocationId",
+    "cohortId",
+    "tokenAddress",
+    "recipient",
+    "totalAllocated",
+    "claimedAmount",
+    "remainingAmount",
+    "expiresAt",
+    "revoked",
+    "revocationAuthority",
+    "unclaimedDisposition"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "allocationId": { "type": "string", "minLength": 1 },
+    "cohortId": { "type": "string", "minLength": 1 },
+    "tokenAddress": { "type": "string", "minLength": 1 },
+    "recipient": { "type": "string", "minLength": 1 },
+    "totalAllocated": { "type": "string", "pattern": "^[0-9]+$" },
+    "claimedAmount": { "type": "string", "pattern": "^[0-9]+$" },
+    "remainingAmount": { "type": "string", "pattern": "^[0-9]+$" },
+    "expiresAt": { "type": "integer", "minimum": 0 },
+    "revoked": { "type": "boolean" },
+    "revokedAt": { "type": ["integer", "null"] },
+    "swept": { "type": "boolean" },
+    "sweptAmount": { "type": "string", "pattern": "^[0-9]+$" },
+    "revocationAuthority": { "type": "string", "minLength": 1 },
+    "unclaimedDisposition": {
+      "type": "string",
+      "enum": ["RETURN_TO_TREASURY", "ROLLOVER_TO_NEXT_COHORT", "BURN"]
+    },
+    "createdAt": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "integer", "minimum": 0 }
+  },
+  "additionalProperties": false
+}

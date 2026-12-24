@@ -294,11 +294,14 @@ export * from "./utils/error-catalog.js";
 export * from "./recipes/index.js";
 export { type StellarNetwork as RecipeStellarNetwork } from "./recipes/index.js";
 
-// Export purpose-bound donation intents (issue #332)
-export * from "./donation-intent.js";
+// Export SEP-6 transaction status adapter (issue #327)
+export * from "./sep6-settlement.js";
 
-// Export SEP-38 quote comparison and firm-quote expiry controls (issue #328)
-export * from "./sep38-quotes.js";
+// Export SEP-41 token integration conformance suite (issue #329)
+export * from "./sep41-conformance.js";
 
-// Export SEP-24 anchor deposit/withdrawal orchestration (issue #326)
-export * from "./sep24-orchestrator.js";
+// Export recipient-claimed disbursements (issue #330)
+export * from "./claimable-disbursement.js";
+
+// Export protocol fee sponsorship with explicit relayer budgets (issue #331)
+export * from "./fee-sponsorship.js";

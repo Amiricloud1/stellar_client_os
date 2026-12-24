@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/fee-sponsorship-v1.schema.json",
+  "title": "Protocol Fee Sponsorship Receipt v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "receiptId",
+    "mode",
+    "feePayer",
+    "userAddress",
+    "contractId",
+    "operation",
+    "reservedFeeStroops",
+    "userAuthorized",
+    "relayerCustody",
+    "createdAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "receiptId": { "type": "string", "minLength": 1 },
+    "mode": { "type": "string", "enum": ["SPONSORED", "UNSPONSORED"] },
+    "relayerId": { "type": ["string", "null"] },
+    "feePayer": { "type": "string", "minLength": 1 },
+    "userAddress": { "type": "string", "minLength": 1 },
+    "contractId": { "type": "string", "minLength": 1 },
+    "operation": { "type": "string", "minLength": 1 },
+    "reservedFeeStroops": { "type": "string", "pattern": "^[0-9]+$" },
+    "actualFeeStroops": { "type": ["string", "null"], "pattern": "^[0-9]+$" },
+    "userAuthorized": { "const": true },
+    "relayerCustody": { "const": false },
+    "createdAt": { "type": "integer", "minimum": 0 }
+  },
+  "additionalProperties": false
+}

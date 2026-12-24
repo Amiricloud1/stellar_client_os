@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/sep41-conformance-report-v1.schema.json",
+  "title": "SEP-41 Token Conformance Report v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contractId",
+    "tokenClass",
+    "passed",
+    "approvedForFinancialFlows",
+    "checks",
+    "violations"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "contractId": { "type": "string", "minLength": 1 },
+    "tokenClass": {
+      "type": "string",
+      "enum": ["SAC_NATIVE", "SAC_ISSUED", "CUSTOM_SEP41"]
+    },
+    "decimals": { "type": ["integer", "null"], "minimum": 0, "maximum": 18 },
+    "name": { "type": ["string", "null"] },
+    "symbol": { "type": ["string", "null"] },
+    "passed": { "type": "boolean" },
+    "approvedForFinancialFlows": { "type": "boolean" },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "description", "passed"],
+        "properties": {
+          "id": { "type": "string" },
+          "category": {
+            "type": "string",
+            "enum": ["decimals", "authorization", "transfer_semantics", "failure_behavior"]
+          },
+          "description": { "type": "string" },
+          "passed": { "type": "boolean" },
+          "error": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": false
+}
