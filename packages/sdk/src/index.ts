@@ -305,3 +305,15 @@ export * from "./claimable-disbursement.js";
 
 // Export protocol fee sponsorship with explicit relayer budgets (issue #331)
 export * from "./fee-sponsorship.js";
+
+// Export campaign discovery ranking explanations and user controls (issue #366)
+export * from "./campaign-discovery.js";
+
+// Export personalized campaign watchlists with privacy-safe sharing (issue #367)
+export * from "./campaign-watchlist.js";
+
+// Export campaign comparison with evidence and methodology alignment (issue #368)
+export * from "./campaign-comparison.js";
+
+// Export donor portfolio performance reports with exact valuation timestamps (issue #369)
+export * from "./donor-portfolio.js";
