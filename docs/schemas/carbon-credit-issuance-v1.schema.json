@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/carbon-credit-issuance-v1.schema.json",
+  "title": "Carbon-Credit Issuance Record v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "issuanceId",
+    "serialId",
+    "idempotencyKey",
+    "campaignId",
+    "sourceOutcomeId",
+    "registryName",
+    "registryReference",
+    "registryEvidenceUri",
+    "issuedTonnesCO2e",
+    "retiredTonnesCO2e",
+    "remainingTonnesCO2e",
+    "status",
+    "automaticCertification",
+    "issuedAt",
+    "retirements"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "issuanceId": { "type": "string", "minLength": 1 },
+    "serialId": { "type": "string", "minLength": 1 },
+    "idempotencyKey": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "sourceOutcomeId": { "type": "string", "minLength": 1 },
+    "registryName": { "type": "string", "minLength": 1 },
+    "registryReference": { "type": "string", "minLength": 1 },
+    "registryEvidenceUri": { "type": "string", "minLength": 1 },
+    "issuedTonnesCO2e": { "type": "number", "exclusiveMinimum": 0 },
+    "retiredTonnesCO2e": { "type": "number", "minimum": 0 },
+    "remainingTonnesCO2e": { "type": "number", "minimum": 0 },
+    "status": {
+      "enum": ["active", "partially_retired", "retired", "flagged_for_review"]
+    },
+    "automaticCertification": { "const": false },
+    "issuedAt": { "type": "string", "format": "date-time" },
+    "retirements": { "type": "array" },
+    "reviewFlagReason": { "type": "string" }
+  }
+}
