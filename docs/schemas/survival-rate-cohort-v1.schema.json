@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/survival-rate-cohort-v1.schema.json",
+  "title": "Survival-Rate Cohort v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "cohortId",
+    "campaignId",
+    "species",
+    "siteId",
+    "plantedAt",
+    "initialPlantedCount",
+    "effectivePlantedCount",
+    "scheduledWindows",
+    "provenance",
+    "observations",
+    "corrections",
+    "createdAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "cohortId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "species": { "type": "string", "minLength": 1 },
+    "siteId": { "type": "string", "minLength": 1 },
+    "plantedAt": { "type": "string", "format": "date-time" },
+    "initialPlantedCount": { "type": "integer", "minimum": 1 },
+    "effectivePlantedCount": { "type": "integer", "minimum": 1 },
+    "scheduledWindows": { "type": "array", "minItems": 1 },
+    "provenance": { "type": "object" },
+    "observations": { "type": "array" },
+    "corrections": { "type": "array" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  }
+}

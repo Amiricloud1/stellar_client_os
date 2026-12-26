@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/impact-calculation-result-v1.schema.json",
+  "title": "Auditable Impact Calculation Result v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "formulaId",
+    "formulaVersion",
+    "outputMetric",
+    "rawOutputValue",
+    "outputValue",
+    "outputUnit",
+    "inputReferences",
+    "coefficients",
+    "roundingPolicy",
+    "inputFingerprint"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "formulaId": { "enum": ["carbon_sequestration", "habitat_restoration"] },
+    "formulaVersion": { "type": "string", "minLength": 1 },
+    "outputMetric": { "type": "string", "minLength": 1 },
+    "rawOutputValue": { "type": "number" },
+    "outputValue": { "type": "number" },
+    "outputUnit": {
+      "enum": ["trees", "kgCO2e", "tCO2e", "m2", "ha", "km2", "ratio"]
+    },
+    "inputReferences": { "type": "array" },
+    "coefficients": { "type": "array" },
+    "roundingPolicy": {
+      "type": "object",
+      "required": ["mode", "decimalPlaces"],
+      "properties": {
+        "mode": { "enum": ["half_even", "half_up", "floor", "ceil"] },
+        "decimalPlaces": { "type": "integer", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "inputFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}
