@@ -305,3 +305,12 @@ export * from "./claimable-disbursement.js";
 
 // Export protocol fee sponsorship with explicit relayer budgets (issue #331)
 export * from "./fee-sponsorship.js";
+
+// Export wallet-based organization workspaces (issue #334)
+export * from "./organization-workspace.js";
+
+// Export campaign application and due-diligence workflow (issue #337)
+export * from "./campaign-application.js";
+
+// Export delegated campaign administration with capability revocation (issue #341)
+export * from "./delegated-admin.js";
