@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/governance-proposal-v1.schema.json",
+  "title": "GovernanceProposalV1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "proposalId",
+    "proposerId",
+    "payload",
+    "status",
+    "createdAt",
+    "votingStartsAt",
+    "votingEndsAt",
+    "timelockEta",
+    "expiresAt",
+    "totalEligibleWeightSnapshot",
+    "quorumWeightRequired",
+    "forWeight",
+    "againstWeight",
+    "abstainWeight",
+    "votes"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "proposalId": { "type": "string", "minLength": 1 },
+    "proposerId": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "required": ["parameterKey", "expectedCurrentValue", "proposedValue", "rationale"],
+      "properties": {
+        "parameterKey": { "type": "string", "minLength": 1 },
+        "expectedCurrentValue": { "type": ["string", "number", "boolean"] },
+        "proposedValue": { "type": ["string", "number", "boolean"] },
+        "rationale": { "type": "string", "minLength": 1 }
+      }
+    },
+    "status": {
+      "enum": ["active", "queued", "executed", "defeated", "expired", "cancelled"]
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "votingStartsAt": { "type": "string", "format": "date-time" },
+    "votingEndsAt": { "type": "string", "format": "date-time" },
+    "timelockEta": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "totalEligibleWeightSnapshot": { "type": "number", "minimum": 1 },
+    "quorumWeightRequired": { "type": "number", "minimum": 1 },
+    "forWeight": { "type": "number", "minimum": 0 },
+    "againstWeight": { "type": "number", "minimum": 0 },
+    "abstainWeight": { "type": "number", "minimum": 0 },
+    "votes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["voterId", "choice", "weight", "castAt"],
+        "properties": {
+          "voterId": { "type": "string" },
+          "choice": { "enum": ["for", "against", "abstain"] },
+          "weight": { "type": "number", "minimum": 0 },
+          "castAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

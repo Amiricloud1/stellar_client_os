@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/community-review-panel-v1.schema.json",
+  "title": "CommunityReviewPanelSummaryV1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "panelId",
+    "campaignId",
+    "milestoneId",
+    "advisoryOnly",
+    "canTriggerFundRelease",
+    "quorumCount",
+    "activeParticipatingCount",
+    "quorumMet",
+    "counts",
+    "advisoryOutcome"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "panelId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "milestoneId": { "type": "string", "minLength": 1 },
+    "advisoryOnly": { "const": true },
+    "canTriggerFundRelease": { "const": false },
+    "quorumCount": { "type": "integer", "minimum": 1 },
+    "activeParticipatingCount": { "type": "integer", "minimum": 0 },
+    "quorumMet": { "type": "boolean" },
+    "counts": {
+      "type": "object",
+      "required": ["approve", "request_changes", "reject", "abstain", "excludedByModeration"],
+      "properties": {
+        "approve": { "type": "integer", "minimum": 0 },
+        "request_changes": { "type": "integer", "minimum": 0 },
+        "reject": { "type": "integer", "minimum": 0 },
+        "abstain": { "type": "integer", "minimum": 0 },
+        "excludedByModeration": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "advisoryOutcome": {
+      "enum": ["recommended_approve", "recommended_changes", "recommended_reject", "no_quorum", "tied"]
+    }
+  }
+}
