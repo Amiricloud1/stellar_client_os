@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/grant-round-v1.schema.json",
+  "title": "GrantRoundV1",
+  "type": "object",
+  "required": [
+    "round_id",
+    "admin",
+    "budget_total",
+    "budget_allocated",
+    "budget_settled",
+    "budget_refunded",
+    "eligibility_snapshot_hash",
+    "phase"
+  ],
+  "properties": {
+    "round_id": { "type": "integer", "minimum": 1 },
+    "admin": { "type": "string", "minLength": 1 },
+    "budget_total": { "type": "string", "pattern": "^[0-9]+$" },
+    "budget_allocated": { "type": "string", "pattern": "^[0-9]+$" },
+    "budget_settled": { "type": "string", "pattern": "^[0-9]+$" },
+    "budget_refunded": { "type": "string", "pattern": "^[0-9]+$" },
+    "eligibility_snapshot_hash": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "phase": {
+      "enum": ["Draft", "ApplicationsOpen", "Review", "Settling", "Settled", "Cancelled"]
+    }
+  }
+}

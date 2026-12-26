@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/organization-workspace-v1.schema.json",
+  "title": "OrganizationWorkspaceV1",
+  "type": "object",
+  "required": ["schemaVersion", "orgId", "name", "createdBy", "createdAt", "members"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "orgId": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "createdBy": { "type": "string", "minLength": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["orgId", "wallet", "role", "scopes", "status", "joinedAt", "invitedBy"],
+        "properties": {
+          "orgId": { "type": "string" },
+          "wallet": { "type": "string" },
+          "role": { "enum": ["owner", "admin", "treasurer", "editor", "analyst", "viewer"] },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "campaign:edit",
+                "campaign:payout",
+                "campaign:report",
+                "org:manage_members",
+                "org:manage_roles",
+                "org:view_audit"
+              ]
+            }
+          },
+          "status": { "enum": ["active", "revoked"] },
+          "joinedAt": { "type": "string", "format": "date-time" },
+          "invitedBy": { "type": "string" },
+          "revokedAt": { "type": "string", "format": "date-time" },
+          "revokedBy": { "type": "string" },
+          "revocationReason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

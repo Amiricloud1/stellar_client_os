@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/impact-attestation-v1.schema.json",
+  "title": "ImpactAttestationV1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "attestationId",
+    "observationId",
+    "campaignId",
+    "verifierId",
+    "verifierOrganization",
+    "methodologyVersion",
+    "attestedValue",
+    "unit",
+    "evidenceRefs",
+    "attestedAt",
+    "disputeStatus"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "attestationId": { "type": "string", "minLength": 1 },
+    "observationId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "verifierId": { "type": "string", "minLength": 1 },
+    "verifierOrganization": { "type": "string", "minLength": 1 },
+    "methodologyVersion": { "type": "string", "minLength": 1 },
+    "attestedValue": { "type": "number", "minimum": 0 },
+    "unit": { "type": "string", "minLength": 1 },
+    "evidenceRefs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["evidenceId", "uri"],
+        "properties": {
+          "evidenceId": { "type": "string", "minLength": 1 },
+          "uri": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string" }
+        }
+      }
+    },
+    "attestedAt": { "type": "string", "format": "date-time" },
+    "disputeStatus": {
+      "enum": ["undisputed", "disputed", "upheld", "overturned"]
+    }
+  }
+}

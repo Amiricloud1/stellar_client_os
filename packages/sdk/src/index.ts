@@ -306,14 +306,14 @@ export * from "./claimable-disbursement.js";
 // Export protocol fee sponsorship with explicit relayer budgets (issue #331)
 export * from "./fee-sponsorship.js";
 
-// Export campaign discovery ranking explanations and user controls (issue #366)
-export * from "./campaign-discovery.js";
+// Export public governance proposals for protocol parameter changes (issue #338)
+export * from "./governance-proposals.js";
 
-// Export personalized campaign watchlists with privacy-safe sharing (issue #367)
-export * from "./campaign-watchlist.js";
+// Export independent campaign impact attestations with dispute status (issue #342)
+export * from "./impact-attestations.js";
 
-// Export campaign comparison with evidence and methodology alignment (issue #368)
-export * from "./campaign-comparison.js";
+// Export community review panels for campaign milestone evidence (issue #343)
+export * from "./community-review-panels.js";
 
-// Export donor portfolio performance reports with exact valuation timestamps (issue #369)
-export * from "./donor-portfolio.js";
+// Export geospatial evidence quality pipeline for planting sites (issue #346)
+export * from "./geospatial-quality-pipeline.js";
