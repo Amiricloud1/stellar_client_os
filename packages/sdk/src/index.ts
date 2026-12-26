@@ -306,14 +306,14 @@ export * from "./claimable-disbursement.js";
 // Export protocol fee sponsorship with explicit relayer budgets (issue #331)
 export * from "./fee-sponsorship.js";
 
-// Export survival-rate cohorts for planted-tree outcome tracking (issue #345)
-export * from "./survival-rate-cohorts.js";
+// Export public governance proposals for protocol parameter changes (issue #338)
+export * from "./governance-proposals.js";
 
-// Export satellite-observation evidence references for campaign verification (issue #347)
-export * from "./satellite-evidence.js";
+// Export independent campaign impact attestations with dispute status (issue #342)
+export * from "./impact-attestations.js";
 
-// Export auditable impact calculation engine with reproducible inputs (issue #348)
-export * from "./impact-calculation-engine.js";
+// Export community review panels for campaign milestone evidence (issue #343)
+export * from "./community-review-panels.js";
 
-// Export carbon-credit issuance registry linked to verified campaign outcomes (issue #349)
-export * from "./carbon-credit-registry.js";
+// Export geospatial evidence quality pipeline for planting sites (issue #346)
+export * from "./geospatial-quality-pipeline.js";
