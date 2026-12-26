@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fundable.protocol/schemas/planting-site-quality-v1.schema.json",
+  "title": "PlantingSiteQualityResultV1",
+  "type": "object",
+  "required": ["schemaVersion", "status", "siteId", "campaignId", "crs"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "status": { "enum": ["approved", "quarantined"] },
+    "siteId": { "type": "string", "minLength": 1 },
+    "campaignId": { "type": "string", "minLength": 1 },
+    "crs": { "type": "string", "minLength": 1 },
+    "geometryFingerprint": { "type": "string" },
+    "declaredAreaHectares": { "type": "number", "exclusiveMinimum": 0 },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message", "actionableFix"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "actionableFix": { "type": "string" }
+        }
+      }
+    }
+  }
+}
